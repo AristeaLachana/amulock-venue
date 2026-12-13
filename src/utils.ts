@@ -39,9 +39,10 @@ export function toDatetimeLocal(date = new Date()): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
-/** Parse a `datetime-local` input value into an ISO string for the API. */
-export function fromDatetimeLocal(value: string): string {
-  return new Date(value).toISOString()
+/** Parse a `datetime-local` input value into an ISO string; null when empty or invalid. */
+export function fromDatetimeLocal(value: string): string | null {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? null : date.toISOString()
 }
 
 /** A short-lived status message that clears itself after a few seconds. */

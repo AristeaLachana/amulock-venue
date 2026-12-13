@@ -13,7 +13,8 @@ import {
 } from '../api/queries'
 import { VenueQrModal } from '../components/VenueQrModal'
 import { Button, Card, ConfirmDialog, ErrorBanner, EventStatusBadge, Input, LoadingPanel, PageHeader, SuccessBanner } from '../components/ui'
-import { useI18n, type TFunction } from '../i18n'
+import { useI18n } from '../i18n'
+import { openEventErrorText } from '../messages'
 import { formatDateTime, useFlash } from '../utils'
 
 type StatTone = 'gold' | 'amber' | 'sky' | 'error' | 'emerald'
@@ -37,11 +38,8 @@ function StatTile({ label, value, tone }: { label: string; value: number; tone: 
   )
 }
 
-function openEventErrorText(error: unknown, t: TFunction): string {
-  if (isApiError(error, 'EventAlreadyOpenError')) return t('err.eventAlreadyOpen')
-  if (isApiError(error, 'EventWrongStateError')) return t('err.eventWrongState')
-  return isApiError(error) ? error.message : t('err.openEvent')
-}
+/** The backend's placeholder name until the venue is first renamed. */
+const DEFAULT_VENUE_NAME = 'New venue'
 
 export function DashboardPage() {
   const venue = useVenue()
@@ -159,13 +157,32 @@ export function DashboardPage() {
               </Button>
             </div>
           </div>
-          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-            <StatTile label={t('badge.statusStored')} value={claimCounts.stored} tone="gold" />
-            <StatTile label={t('badge.statusPending')} value={claimCounts.pending} tone="amber" />
-            <StatTile label={t('badge.statusCollected')} value={claimCounts.collected} tone="sky" />
-            <StatTile label={t('badge.statusUnclaimed')} value={claimCounts.unclaimed} tone="error" />
-            <StatTile label={t('dash.freePositions')} value={freePositions.length} tone="emerald" />
-          </div>
+          {/* Live stats — only shown when the occupancy queries are healthy and
+              settled: while loading they would read 0, and on a claims failure
+              the free count would be wrong, not just stale. */}
+          {claims.isError || positions.isError ? (
+            <div className="mt-6">
+              <ErrorBanner
+                message={
+                  claims.isError
+                    ? isApiError(claims.error)
+                      ? claims.error.message
+                      : t('err.loadClaims')
+                    : isApiError(positions.error)
+                      ? positions.error.message
+                      : t('err.loadPositions')
+                }
+              />
+            </div>
+          ) : claims.isLoading || positions.isLoading ? null : (
+            <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              <StatTile label={t('badge.statusStored')} value={claimCounts.stored} tone="gold" />
+              <StatTile label={t('badge.statusPending')} value={claimCounts.pending} tone="amber" />
+              <StatTile label={t('badge.statusCollected')} value={claimCounts.collected} tone="sky" />
+              <StatTile label={t('badge.statusUnclaimed')} value={claimCounts.unclaimed} tone="error" />
+              <StatTile label={t('dash.freePositions')} value={freePositions.length} tone="emerald" />
+            </div>
+          )}
         </Card>
       ) : (
         <Card className="p-6">
@@ -232,7 +249,7 @@ export function DashboardPage() {
               ) : (
                 <>
                   <h2 className="mt-1 truncate text-xl font-bold text-basic">{venue.data.name}</h2>
-                  {venue.data.name === 'New venue' ? (
+                  {venue.data.name === DEFAULT_VENUE_NAME ? (
                     <p className="mt-1 text-xs font-semibold text-amber-600">{t('dash.nameYourVenue')}</p>
                   ) : null}
                 </>
@@ -338,10 +355,8 @@ export function DashboardPage() {
         title={t('confirm.closeTitle')}
         message={t('confirm.closeMessage')}
         confirmLabel={t('confirm.closeButton')}
+        error={closeEvent.isError ? (isApiError(closeEvent.error) ? closeEvent.error.message : t('err.closeEvent')) : null}
       />
-      {closeEvent.isError ? (
-        <ErrorBanner message={isApiError(closeEvent.error) ? closeEvent.error.message : t('err.closeEvent')} />
-      ) : null}
     </div>
   )
 }

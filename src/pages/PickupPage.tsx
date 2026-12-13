@@ -7,7 +7,7 @@ import { isApiError } from '../api/client'
 import { useCollectClaim, useCurrentEvent, useEvents } from '../api/queries'
 import type { Claim, ContactType, SearchClaimsInput } from '../api/types'
 import { ClaimCard } from '../components/ClaimCard'
-import { MoveClaimModal, StoreClaimModal, claimActionError } from '../components/ClaimModals'
+import { MoveClaimModal, StoreClaimModal, claimActionError, claimActions } from '../components/ClaimModals'
 import { QrScanner } from '../components/QrScanner'
 import { TokenInput } from '../components/TokenInput'
 import { Button, Card, ConfirmDialog, EmptyState, ErrorBanner, Field, Input, LoadingPanel, PageHeader, Segmented, SuccessBanner } from '../components/ui'
@@ -65,7 +65,7 @@ export function PickupPage() {
           setLookupFailure('not-found')
         } else {
           setLookupFailure('other')
-          setLookupMessage(isApiError(error) ? error.message : t('dropoff.couldNotRead'))
+          setLookupMessage(isApiError(error) ? error.message : t('pickup.couldNotRead'))
         }
       },
     })
@@ -79,6 +79,15 @@ export function PickupPage() {
     setMoveTarget(null)
     setStoreTarget(null)
     lookup.reset()
+    search.reset()
+    setLastSearch(null)
+    collect.reset()
+  }
+
+  /** After a store/move from the search results: refresh the scanned claim and re-run the search. */
+  function handleClaimUpdated(updated: Claim) {
+    if (claim && claim.id === updated.id) setClaim(updated)
+    if (lastSearch) search.mutate(lastSearch)
   }
 
   function handleCollect() {
@@ -215,7 +224,7 @@ export function PickupPage() {
           <div className="mt-5">
             {entryTab === 'scan' ? (
               <div>
-                <QrScanner active onCode={handleCode} />
+                <QrScanner onCode={handleCode} />
                 <TokenInput onSubmit={handleCode} busy={lookup.isPending} />
               </div>
             ) : (
@@ -244,7 +253,11 @@ export function PickupPage() {
                           key={result.id}
                           claim={result}
                           eventLabel={eventLabelFor(result)}
-                          actions={actionsForClaim(result)}
+                          actions={claimActions(result, {
+                            onStore: setStoreTarget,
+                            onMove: setMoveTarget,
+                            onCollect: setCollectTarget,
+                          }, t)}
                         />
                       ))}
                       {results.length === 0 ? (
@@ -268,8 +281,18 @@ export function PickupPage() {
         </Card>
       )}
 
-      <MoveClaimModal claim={moveTarget} open={Boolean(moveTarget)} onClose={() => setMoveTarget(null)} />
-      <StoreClaimModal claim={storeTarget} open={Boolean(storeTarget)} onClose={() => setStoreTarget(null)} />
+      <MoveClaimModal
+        claim={moveTarget}
+        open={Boolean(moveTarget)}
+        onClose={() => setMoveTarget(null)}
+        onSuccess={handleClaimUpdated}
+      />
+      <StoreClaimModal
+        claim={storeTarget}
+        open={Boolean(storeTarget)}
+        onClose={() => setStoreTarget(null)}
+        onSuccess={handleClaimUpdated}
+      />
       <ConfirmDialog
         open={Boolean(collectTarget)}
         onClose={() => setCollectTarget(null)}
@@ -278,40 +301,10 @@ export function PickupPage() {
         title={t('confirm.returnTitle')}
         message={t('confirm.returnMessage', { label: collectTarget?.position?.label ?? '—' })}
         confirmLabel={t('confirm.returnItems')}
+        error={collect.isError ? claimActionError(collect.error, t) : null}
       />
-      {collect.isError ? <ErrorBanner message={claimActionError(collect.error, t)} /> : null}
     </div>
   )
-
-  function actionsForClaim(target: Claim) {
-    if (target.status === 'stored') {
-      return (
-        <>
-          <Button size="sm" onClick={() => setCollectTarget(target)}>
-            {t('confirm.returnItems')}
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => setMoveTarget(target)}>
-            {t('common.move')}
-          </Button>
-        </>
-      )
-    }
-    if (target.status === 'unclaimed') {
-      return (
-        <Button size="sm" onClick={() => setCollectTarget(target)}>
-          {t('confirm.returnItems')}
-        </Button>
-      )
-    }
-    if (target.status === 'pending') {
-      return (
-        <Button size="sm" variant="outline" onClick={() => setStoreTarget(target)}>
-          {t('common.store')}
-        </Button>
-      )
-    }
-    return null
-  }
 }
 
 // ---------------------------------------------------------------- search form

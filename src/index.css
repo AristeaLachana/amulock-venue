@@ -55,4 +55,10 @@ body {
   .animate-card-in {
     animation: none;
   }
+
+  /* Tailwind's pulse/spin utilities are motion too — calm them down as well. */
+  .animate-pulse,
+  .animate-spin {
+    animation: none;
+  }
 }

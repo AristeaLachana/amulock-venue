@@ -5,10 +5,11 @@ import { isApiError } from '../api/client'
 import { useCloseEvent, useCollectClaim, useEvent, useEventClaims, useOpenEvent } from '../api/queries'
 import type { Claim, ClaimStatus } from '../api/types'
 import { ClaimCard } from '../components/ClaimCard'
-import { MoveClaimModal, StoreClaimModal } from '../components/ClaimModals'
+import { MoveClaimModal, StoreClaimModal, claimActionError, claimActions } from '../components/ClaimModals'
 import { EventFormModal } from '../components/EventFormModal'
 import { Button, Card, ConfirmDialog, EmptyState, ErrorBanner, EventStatusBadge, LoadingPanel, PageHeader, Segmented, SuccessBanner } from '../components/ui'
 import { useI18n, type TextKey } from '../i18n'
+import { openEventErrorText } from '../messages'
 import { formatDateTime, useFlash } from '../utils'
 
 type StatusFilter = 'all' | ClaimStatus
@@ -20,6 +21,14 @@ const FILTERS: { value: StatusFilter; labelKey: TextKey }[] = [
   { value: 'collected', labelKey: 'badge.statusCollected' },
   { value: 'unclaimed', labelKey: 'badge.statusUnclaimed' },
 ]
+
+const filterLabelKeys: Record<StatusFilter, TextKey> = {
+  all: 'badge.all',
+  pending: 'badge.statusPending',
+  stored: 'badge.statusStored',
+  collected: 'badge.statusCollected',
+  unclaimed: 'badge.statusUnclaimed',
+}
 
 export function EventDetailPage() {
   const { eventId } = useParams<{ eventId: string }>()
@@ -130,12 +139,7 @@ export function EventDetailPage() {
       />
 
       {flash ? <SuccessBanner message={flash} /> : null}
-      {openEvent.isError ? (
-        <ErrorBanner message={isApiError(openEvent.error) ? openEvent.error.message : t('err.openEvent')} />
-      ) : null}
-      {closeEvent.isError ? (
-        <ErrorBanner message={isApiError(closeEvent.error) ? closeEvent.error.message : t('err.closeEvent')} />
-      ) : null}
+      {openEvent.isError ? <ErrorBanner message={openEventErrorText(openEvent.error, t)} /> : null}
       {claims.isError ? (
         <ErrorBanner message={isApiError(claims.error) ? claims.error.message : t('err.loadClaims')} />
       ) : null}
@@ -172,7 +176,7 @@ export function EventDetailPage() {
               description={
                 allClaims.length === 0
                   ? t('eventDetail.noClaimsBody')
-                  : t('eventDetail.noClaimsForFilter', { status: t(statusFilterKey(filter)) })
+                  : t('eventDetail.noClaimsForFilter', { status: t(filterLabelKeys[filter]) })
               }
             />
           ) : null}
@@ -200,10 +204,8 @@ export function EventDetailPage() {
         title={t('confirm.returnTitle')}
         message={t('confirm.returnMessage', { label: collectTarget?.position?.label ?? '—' })}
         confirmLabel={t('confirm.returnItems')}
+        error={collectClaim.isError ? claimActionError(collectClaim.error, t) : null}
       />
-      {collectClaim.isError ? (
-        <ErrorBanner message={isApiError(collectClaim.error) ? collectClaim.error.message : t('err.returnItems')} />
-      ) : null}
 
       <ConfirmDialog
         open={closeConfirm}
@@ -221,52 +223,16 @@ export function EventDetailPage() {
         title={t('confirm.closeTitle')}
         message={t('confirm.closeMessage')}
         confirmLabel={t('confirm.closeButton')}
+        error={closeEvent.isError ? (isApiError(closeEvent.error) ? closeEvent.error.message : t('err.closeEvent')) : null}
       />
     </div>
   )
 
-  function statusFilterKey(filter: StatusFilter): TextKey {
-    switch (filter) {
-      case 'pending':
-        return 'badge.statusPending'
-      case 'stored':
-        return 'badge.statusStored'
-      case 'collected':
-        return 'badge.statusCollected'
-      case 'unclaimed':
-        return 'badge.statusUnclaimed'
-      default:
-        return 'badge.all'
-    }
-  }
-
   function actionsFor(claim: Claim) {
-    if (claim.status === 'pending') {
-      return (
-        <Button size="sm" variant="outline" onClick={() => setStoreTarget(claim)}>
-          {t('common.store')}
-        </Button>
-      )
-    }
-    if (claim.status === 'stored') {
-      return (
-        <>
-          <Button size="sm" onClick={() => setCollectTarget(claim)}>
-            {t('confirm.returnItems')}
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => setMoveTarget(claim)}>
-            {t('common.move')}
-          </Button>
-        </>
-      )
-    }
-    if (claim.status === 'unclaimed') {
-      return (
-        <Button size="sm" onClick={() => setCollectTarget(claim)}>
-          {t('confirm.returnItems')}
-        </Button>
-      )
-    }
-    return null
+    return claimActions(claim, {
+      onStore: setStoreTarget,
+      onMove: setMoveTarget,
+      onCollect: setCollectTarget,
+    }, t)
   }
 }

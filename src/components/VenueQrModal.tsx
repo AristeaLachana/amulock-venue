@@ -1,7 +1,8 @@
 import { Check, Copy, Download } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { QRCodeCanvas } from 'qrcode.react'
 import type { Venue } from '../api/types'
+import { GUEST_APP_URL } from '../guest-app'
 import { useI18n } from '../i18n'
 import { Button, Modal } from './ui'
 
@@ -11,21 +12,25 @@ interface VenueQrModalProps {
   venue: Venue
 }
 
-/** Guest app URL the venue QR points at; the venue token rides in ?counter=. */
-const GUEST_APP_URL = import.meta.env.VITE_GUEST_APP_URL
-
 /** The venue QR guests scan to open Amulock and create their claim. */
 export function VenueQrModal({ open, onClose, venue }: VenueQrModalProps) {
   const { t } = useI18n()
   const qrWrapRef = useRef<HTMLDivElement>(null)
   const [copied, setCopied] = useState(false)
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const qrUrl = `${GUEST_APP_URL}?counter=${encodeURIComponent(venue.venueToken)}`
+
+  // Never leave a pending "copied" reset behind if the page unmounts.
+  useEffect(() => () => {
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
+  }, [])
 
   async function handleCopy() {
     try {
       await navigator.clipboard.writeText(venue.venueToken)
       setCopied(true)
-      setTimeout(() => setCopied(false), 1500)
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
+      copyTimerRef.current = setTimeout(() => setCopied(false), 1500)
     } catch {
       // Clipboard unavailable — the token is also shown as text.
     }

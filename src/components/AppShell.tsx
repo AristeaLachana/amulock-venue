@@ -1,11 +1,13 @@
 import { UserButton } from '@clerk/react'
 import { CalendarDays, LayoutDashboard, LayoutGrid, PackageCheck, PackagePlus } from 'lucide-react'
+import { Suspense } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useCurrentEvent, useVenue } from '../api/queries'
 import { LangToggle, useI18n, type TextKey } from '../i18n'
+import { LoadingPanel } from './ui'
 
 const NAV: { to: string; labelKey: TextKey; icon: typeof LayoutDashboard; end: boolean }[] = [
-  { to: '/', labelKey: 'nav.dashboard', icon: LayoutDashboard, end: true },
+  { to: '/dashboard', labelKey: 'nav.dashboard', icon: LayoutDashboard, end: true },
   { to: '/drop-off', labelKey: 'nav.dropoff', icon: PackagePlus, end: false },
   { to: '/pickup', labelKey: 'nav.pickup', icon: PackageCheck, end: false },
   { to: '/positions', labelKey: 'nav.positions', icon: LayoutGrid, end: false },
@@ -35,7 +37,7 @@ export function AppShell() {
             {venueName ?? (venue.isLoading ? '…' : t('shell.venueFallback'))}
           </p>
         </div>
-        <nav className="flex-1 space-y-1 px-3">
+        <nav aria-label={t('shell.navMain')} className="flex-1 space-y-1 px-3">
           {NAV.map((item) => (
             <NavLink
               key={item.to}
@@ -62,7 +64,11 @@ export function AppShell() {
         <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-basic/12 bg-cream/95 px-4 py-3 backdrop-blur md:px-8">
           <div className="flex min-w-0 items-center gap-2.5">
             <img src="/logo-mark.png" alt="" className="h-7 w-auto md:hidden" />
-            {current.data ? (
+            {current.isLoading ? (
+              <span className="rounded-full bg-basic/10 px-3 py-1.5 text-xs font-bold text-basic/45">
+                {t('shell.statusLoading')}
+              </span>
+            ) : current.data ? (
               <span className="flex min-w-0 items-center gap-2 rounded-full bg-gold px-3 py-1.5 text-xs font-bold text-basic">
                 <span className="size-2 shrink-0 animate-pulse rounded-full bg-basic" />
                 <span className="truncate">{t('shell.live', { name: current.data.name })}</span>
@@ -75,7 +81,8 @@ export function AppShell() {
           </div>
           <div className="flex items-center gap-3">
             <LangToggle />
-            <div className="origin-right scale-90">
+            {/* Mobile only — the desktop sidebar already shows the account. */}
+            <div className="origin-right scale-90 md:hidden">
               <UserButton />
             </div>
           </div>
@@ -89,12 +96,14 @@ export function AppShell() {
         )}
 
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-6 md:px-8 md:pb-10">
-          <Outlet />
+          <Suspense fallback={<LoadingPanel />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
 
       {/* Bottom tab bar (mobile) */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-basic/12 bg-cream/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+      <nav aria-label={t('shell.navMobile')} className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-basic/12 bg-cream/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
         {NAV.map((item) => (
           <NavLink
             key={item.to}

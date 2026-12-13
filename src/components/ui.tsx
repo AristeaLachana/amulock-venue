@@ -7,6 +7,8 @@ import {
 } from 'lucide-react'
 import {
   useEffect,
+  useId,
+  useRef,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
@@ -57,6 +59,7 @@ export function Button({
     <button
       className={`inline-flex select-none items-center justify-center gap-2 rounded-control font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 disabled:cursor-not-allowed disabled:opacity-50 ${buttonVariantClasses[variant]} ${buttonSizeClasses[size]} ${className}`}
       disabled={disabled || loading}
+      aria-busy={loading}
       {...props}
     >
       {loading ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
@@ -75,27 +78,71 @@ interface ModalProps {
   wide?: boolean
 }
 
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+function getFocusable(root: HTMLElement): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
+}
+
 export function Modal({ open, onClose, title, children, wide = false }: ModalProps) {
   const { t } = useI18n()
+  const titleId = useId()
+  const panelRef = useRef<HTMLDivElement>(null)
+  // Keep the latest close handler without re-subscribing the key listener every render.
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
 
   useEffect(() => {
     if (!open) return
+    const panel = panelRef.current
+    // Remember what was focused before the dialog opened, then move focus into it.
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    if (panel) panel.focus()
     const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape') {
+        onCloseRef.current()
+        return
+      }
+      if (event.key !== 'Tab' || !panel) return
+      // Trap Tab inside the dialog.
+      const focusables = getFocusable(panel)
+      if (focusables.length === 0) return
+      const first = focusables[0]!
+      const last = focusables[focusables.length - 1]!
+      const active = document.activeElement
+      if (event.shiftKey) {
+        if (active === first || !panel.contains(active)) {
+          event.preventDefault()
+          last.focus()
+        }
+      } else if (active === last || !panel.contains(active)) {
+        event.preventDefault()
+        first.focus()
+      }
     }
     window.addEventListener('keydown', handleKey)
-    return () => window.removeEventListener('keydown', handleKey)
-  }, [open, onClose])
+    // Lock background scroll while the dialog is open.
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      window.removeEventListener('keydown', handleKey)
+      document.body.style.overflow = previousOverflow
+      previouslyFocused?.focus()
+    }
+  }, [open])
 
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <div className="absolute inset-0 bg-basic/30 backdrop-blur-sm" onClick={onClose} />
       <div
-        className={`relative max-h-[92vh] w-full overflow-y-auto rounded-t-card border border-gold/50 bg-white/70 text-basic shadow-card sm:rounded-card ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}
+        ref={panelRef}
+        tabIndex={-1}
+        className={`relative max-h-[92vh] w-full overflow-y-auto rounded-t-card border border-gold/50 bg-white/70 text-basic shadow-card focus:outline-none sm:rounded-card ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}
       >
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-gold/30 bg-white/80 px-5 py-4 backdrop-blur">
-          <h2 className="text-base font-bold text-basic">{title}</h2>
+          <h2 id={titleId} className="text-base font-bold text-basic">{title}</h2>
           <button
             type="button"
             onClick={onClose}
@@ -164,13 +211,12 @@ interface SegmentedProps<T extends string> {
 /** Pill toggle — paper track, ink-stamp active pill (guest's `.seg` shape). */
 export function Segmented<T extends string>({ options, value, onChange, ariaLabel }: SegmentedProps<T>) {
   return (
-    <div role="tablist" aria-label={ariaLabel} className="inline-flex flex-wrap gap-1 rounded-full bg-basic/10 p-1">
+    <div role="group" aria-label={ariaLabel} className="inline-flex flex-wrap gap-1 rounded-full bg-basic/10 p-1">
       {options.map((option) => (
         <button
           key={option.value}
           type="button"
-          role="tab"
-          aria-selected={value === option.value}
+          aria-pressed={value === option.value}
           className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
             value === option.value ? 'bg-basic text-cream' : 'text-basic/60 hover:text-basic'
           }`}
@@ -269,10 +315,6 @@ export function LoadingPanel({ label }: { label?: string }) {
   )
 }
 
-export function Spinner({ className = '' }: { className?: string }) {
-  return <Loader2 className={`size-5 animate-spin text-basic/50 ${className}`} aria-label="Loading" />
-}
-
 interface EmptyStateProps {
   icon: LucideIcon
   title: string
@@ -339,6 +381,8 @@ interface ConfirmDialogProps {
   cancelLabel?: string
   danger?: boolean
   busy?: boolean
+  /** Failure text for the confirm action, shown inside the dialog (never behind the overlay). */
+  error?: string | null
 }
 
 export function ConfirmDialog({
@@ -351,11 +395,17 @@ export function ConfirmDialog({
   cancelLabel,
   danger = false,
   busy = false,
+  error,
 }: ConfirmDialogProps) {
   const { t } = useI18n()
   return (
     <Modal open={open} onClose={onClose} title={title}>
       <p className="text-sm leading-relaxed text-basic/70">{message}</p>
+      {error ? (
+        <div className="mt-3">
+          <ErrorBanner message={error} />
+        </div>
+      ) : null}
       <div className="mt-5 flex justify-end gap-2">
         <Button variant="outline" onClick={onClose} disabled={busy}>
           {cancelLabel ?? t('common.cancel')}

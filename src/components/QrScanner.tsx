@@ -9,8 +9,6 @@ interface CameraInfo {
 }
 
 interface QrScannerProps {
-  /** When false the camera is stopped and the panel dims. */
-  active: boolean
   /** Fires with the raw decoded text (URL, bare token, anything). */
   onCode: (decodedText: string) => void
 }
@@ -55,7 +53,7 @@ function safeStop(instance: Html5Qrcode | null): void {
  * Camera QR scanner built on html5-qrcode.
  * Deduplicates repeated decodes of the same code and supports switching cameras.
  */
-export function QrScanner({ active, onCode }: QrScannerProps) {
+export function QrScanner({ onCode }: QrScannerProps) {
   const { t } = useI18n()
   const rawId = useId()
   const elementId = `qr-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`
@@ -70,6 +68,11 @@ export function QrScanner({ active, onCode }: QrScannerProps) {
   const [cameras, setCameras] = useState<CameraInfo[]>([])
   const [cameraIndex, setCameraIndex] = useState(0)
   const [cameraError, setCameraError] = useState<string | null>(null)
+  // The camera effect must not depend on the `cameras` array identity: the list
+  // resolves after the camera already started (with the facingMode fallback),
+  // and re-running the effect would visibly restart the stream.
+  const camerasRef = useRef<CameraInfo[]>([])
+  camerasRef.current = cameras
 
   useEffect(() => {
     Html5Qrcode.getCameras()
@@ -78,7 +81,6 @@ export function QrScanner({ active, onCode }: QrScannerProps) {
   }, [])
 
   useEffect(() => {
-    if (!active) return
     const container = containerRef.current
     if (!container) return
 
@@ -89,13 +91,15 @@ export function QrScanner({ active, onCode }: QrScannerProps) {
     const host = document.createElement('div')
     host.id = elementId
     container.appendChild(host)
+    setCameraError(null)
 
     let stopped = false
     let instance: Html5Qrcode | null = null
     try {
       instance = new Html5Qrcode(elementId, { verbose: false })
+      const cameraList = camerasRef.current
       const camera =
-        cameras.length > 0 ? cameras[cameraIndex % cameras.length]!.id : ({ facingMode: 'environment' } as const)
+        cameraList.length > 0 ? cameraList[cameraIndex % cameraList.length]!.id : ({ facingMode: 'environment' } as const)
       instance
         .start(
           camera,
@@ -135,7 +139,7 @@ export function QrScanner({ active, onCode }: QrScannerProps) {
         if (host.parentNode === container) container.removeChild(host)
       }, 300)
     }
-  }, [active, cameraIndex, cameras, elementId])
+  }, [cameraIndex, elementId])
 
   return (
     <div>
@@ -143,11 +147,6 @@ export function QrScanner({ active, onCode }: QrScannerProps) {
         ref={containerRef}
         className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-basic [&_video]:h-full [&_video]:w-full [&_video]:object-cover"
       >
-        {!active && (
-          <div className="absolute inset-0 flex items-center justify-center bg-basic/70 text-sm font-semibold text-cream/80">
-            {t('qr.paused')}
-          </div>
-        )}
         {cameraError && (
           <div className="absolute inset-x-0 bottom-0 flex items-start gap-2 bg-basic/90 px-4 py-3 text-xs font-medium text-error backdrop-blur">
             <CameraOff className="mt-0.5 size-4 shrink-0" />

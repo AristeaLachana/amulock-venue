@@ -29,7 +29,7 @@ export function PositionPicker({ positions, occupiedBy, selectedId, onSelect }: 
             ? t('picker.selectedPosition', { label: selected.label })
             : nextFree
               ? t('picker.nextFree', { label: nextFree.label })
-              : t('dropoff.noFreePositions')}
+              : t('picker.noFree')}
         </p>
         <span className="text-xs font-semibold text-basic/45">
           {t('picker.freeCount', { count: freePositions.length })}

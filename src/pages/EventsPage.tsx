@@ -6,14 +6,9 @@ import { useCloseEvent, useEvents, useOpenEvent } from '../api/queries'
 import type { Event } from '../api/types'
 import { EventFormModal } from '../components/EventFormModal'
 import { Button, Card, ConfirmDialog, EmptyState, ErrorBanner, EventStatusBadge, LoadingPanel, PageHeader, SuccessBanner } from '../components/ui'
-import { useI18n, type TFunction } from '../i18n'
+import { useI18n } from '../i18n'
+import { openEventErrorText } from '../messages'
 import { formatDateTime, useFlash } from '../utils'
-
-function openEventErrorText(error: unknown, t: TFunction): string {
-  if (isApiError(error, 'EventAlreadyOpenError')) return t('err.eventAlreadyOpen')
-  if (isApiError(error, 'EventWrongStateError')) return t('err.eventWrongState')
-  return isApiError(error) ? error.message : t('err.openEvent')
-}
 
 export function EventsPage() {
   const events = useEvents()
@@ -41,9 +36,6 @@ export function EventsPage() {
 
       {flash ? <SuccessBanner message={flash} /> : null}
       {openEvent.isError ? <ErrorBanner message={openEventErrorText(openEvent.error, t)} /> : null}
-      {closeEvent.isError ? (
-        <ErrorBanner message={isApiError(closeEvent.error) ? closeEvent.error.message : t('err.closeEvent')} />
-      ) : null}
 
       {events.isLoading ? (
         <LoadingPanel label={t('events.loadingEvents')} />
@@ -111,8 +103,15 @@ export function EventsPage() {
         </Card>
       )}
 
-      <EventFormModal open={createOpen} onClose={() => setCreateOpen(false)} event={null} />
-      <EventFormModal open={Boolean(editEvent)} onClose={() => setEditEvent(null)} event={editEvent} />
+      {/* One modal serves both create (event=null) and edit (event set). */}
+      <EventFormModal
+        open={createOpen || Boolean(editEvent)}
+        onClose={() => {
+          setCreateOpen(false)
+          setEditEvent(null)
+        }}
+        event={editEvent}
+      />
 
       <ConfirmDialog
         open={Boolean(closeTarget)}
@@ -132,6 +131,7 @@ export function EventsPage() {
         title={t('confirm.closeTitle')}
         message={t('confirm.closeMessage')}
         confirmLabel={t('confirm.closeButton')}
+        error={closeEvent.isError ? (isApiError(closeEvent.error) ? closeEvent.error.message : t('err.closeEvent')) : null}
       />
     </div>
   )

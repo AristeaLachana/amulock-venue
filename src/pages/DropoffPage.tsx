@@ -76,6 +76,7 @@ export function DropoffPage() {
     lookup.reset()
     store.reset()
     collect.reset()
+    createClaim.reset()
   }
 
   function handleStore() {
@@ -229,7 +230,7 @@ export function DropoffPage() {
                 actions={<Button onClick={() => setCollectConfirm(true)}>{t('dropoff.returnItemsNow')}</Button>}
               />
             </>
-          ) : (
+          ) : claim.status === 'collected' ? (
             <ClaimCard
               claim={claim}
               footer={
@@ -238,6 +239,9 @@ export function DropoffPage() {
                 </p>
               }
             />
+          ) : (
+            // Pending claim from another event — the banner above explains it.
+            <ClaimCard claim={claim} />
           )}
         </Card>
       ) : lookup.isPending ? (
@@ -290,7 +294,7 @@ export function DropoffPage() {
           <div className="mt-5">
             {entryTab === 'scan' ? (
               <div>
-                <QrScanner active onCode={handleCode} />
+                <QrScanner onCode={handleCode} />
                 <TokenInput onSubmit={handleCode} busy={lookup.isPending} />
               </div>
             ) : (
@@ -325,7 +329,12 @@ export function DropoffPage() {
         </Card>
       )}
 
-      <MoveClaimModal claim={claim} open={moveOpen} onClose={() => setMoveOpen(false)} />
+      <MoveClaimModal
+        claim={claim}
+        open={moveOpen}
+        onClose={() => setMoveOpen(false)}
+        onSuccess={setClaim}
+      />
       <ConfirmDialog
         open={collectConfirm}
         onClose={() => setCollectConfirm(false)}
@@ -334,8 +343,8 @@ export function DropoffPage() {
         title={t('dropoff.returnTitle')}
         message={t('dropoff.returnMessage', { label: claim?.position?.label ?? '—' })}
         confirmLabel={t('confirm.returnItems')}
+        error={collect.isError ? claimActionError(collect.error, t) : null}
       />
-      {collect.isError ? <ErrorBanner message={claimActionError(collect.error, t)} /> : null}
     </div>
   )
 }
@@ -417,7 +426,7 @@ function ManualClaimForm({ positions, occupiedBy, freeCount, busy, error, onSubm
           value={note}
           onChange={(e) => setNote(e.target.value)}
           maxLength={500}
-          placeholder="black jacket + red scarf"
+          placeholder={t('dropoff.notePlaceholder')}
         />
       </Field>
       <div>

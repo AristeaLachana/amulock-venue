@@ -1,17 +1,22 @@
 import { ClerkProvider, SignIn, SignUp, useAuth } from '@clerk/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { setTokenGetter, isApiError } from './api/client'
 import { AppShell } from './components/AppShell'
-import { DashboardPage } from './pages/DashboardPage'
-import { DropoffPage } from './pages/DropoffPage'
-import { EventDetailPage } from './pages/EventDetailPage'
-import { EventsPage } from './pages/EventsPage'
-import { PickupPage } from './pages/PickupPage'
-import { PositionsPage } from './pages/PositionsPage'
 import { LanguageProvider, useI18n } from './i18n'
+import { LandingPage } from './pages/LandingPage'
+import { LoadingPanel } from './components/ui'
+
+// The console pages (and their heavier deps, e.g. html5-qrcode) load in their
+// own chunks; the public landing page stays in the entry bundle.
+const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })))
+const DropoffPage = lazy(() => import('./pages/DropoffPage').then((m) => ({ default: m.DropoffPage })))
+const PickupPage = lazy(() => import('./pages/PickupPage').then((m) => ({ default: m.PickupPage })))
+const PositionsPage = lazy(() => import('./pages/PositionsPage').then((m) => ({ default: m.PositionsPage })))
+const EventsPage = lazy(() => import('./pages/EventsPage').then((m) => ({ default: m.EventsPage })))
+const EventDetailPage = lazy(() => import('./pages/EventDetailPage').then((m) => ({ default: m.EventDetailPage })))
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -40,19 +45,34 @@ function TokenBridge() {
   return null
 }
 
+/** Branded loading card shown while Clerk settles the session. */
+function SessionLoading() {
+  const { t } = useI18n()
+  return (
+    <AuthScreen>
+      <div className="flex items-center gap-3 rounded-card border border-gold/18 bg-surface px-8 py-6 text-sm font-medium text-cream/70 shadow-card">
+        <img src="/logo-mark.png" alt="" className="h-5 w-auto animate-pulse" />
+        {t('auth.loadingSession')}
+      </div>
+    </AuthScreen>
+  )
+}
+
+/**
+ * Public `/` — signed-in visitors go straight to the console; signed-out ones
+ * see the landing page. After sign-up, Clerk returns here and the gate
+ * forwards to the dashboard without any extra wiring.
+ */
+function LandingGate() {
+  const { isLoaded, isSignedIn } = useAuth()
+  if (!isLoaded) return <SessionLoading />
+  if (isSignedIn) return <Navigate to="/dashboard" replace />
+  return <LandingPage />
+}
+
 function RequireAuth() {
   const { isLoaded, isSignedIn } = useAuth()
-  const { t } = useI18n()
-  if (!isLoaded) {
-    return (
-      <AuthScreen>
-        <div className="flex items-center gap-3 rounded-card border border-gold/18 bg-surface px-8 py-6 text-sm font-medium text-cream/70 shadow-card">
-          <img src="/logo-mark.png" alt="" className="h-5 w-auto animate-pulse" />
-          {t('auth.loadingSession')}
-        </div>
-      </AuthScreen>
-    )
-  }
+  if (!isLoaded) return <SessionLoading />
   if (!isSignedIn) return <Navigate to="/sign-in" replace />
   return <Outlet />
 }
@@ -106,6 +126,7 @@ function ClerkApp() {
         <TokenBridge />
         <BrowserRouter>
           <Routes>
+            <Route path="/" element={<LandingGate />} />
             <Route
               path="/sign-in/*"
               element={
@@ -124,12 +145,54 @@ function ClerkApp() {
             />
             <Route element={<RequireAuth />}>
               <Route element={<AppShell />}>
-                <Route path="/" element={<DashboardPage />} />
-                <Route path="/drop-off" element={<DropoffPage />} />
-                <Route path="/pickup" element={<PickupPage />} />
-                <Route path="/positions" element={<PositionsPage />} />
-                <Route path="/events" element={<EventsPage />} />
-                <Route path="/events/:eventId" element={<EventDetailPage />} />
+                <Route
+                  path="/dashboard"
+                  element={
+                    <Suspense fallback={<LoadingPanel />}>
+                      <DashboardPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/drop-off"
+                  element={
+                    <Suspense fallback={<LoadingPanel />}>
+                      <DropoffPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/pickup"
+                  element={
+                    <Suspense fallback={<LoadingPanel />}>
+                      <PickupPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/positions"
+                  element={
+                    <Suspense fallback={<LoadingPanel />}>
+                      <PositionsPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/events"
+                  element={
+                    <Suspense fallback={<LoadingPanel />}>
+                      <EventsPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/events/:eventId"
+                  element={
+                    <Suspense fallback={<LoadingPanel />}>
+                      <EventDetailPage />
+                    </Suspense>
+                  }
+                />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
             </Route>

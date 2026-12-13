@@ -58,7 +58,7 @@ function PositionCell({
     <button
       type="button"
       title={t(stateTitleKey, { label: position.label })}
-      aria-label={claim ? t('grid.ariaOccupied', { label: position.label }) : position.label}
+      aria-label={t(stateTitleKey, { label: position.label })}
       disabled={disabled}
       onClick={handleClick}
       className={`flex aspect-square items-center justify-center rounded-lg text-sm font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 disabled:cursor-not-allowed ${className}`}

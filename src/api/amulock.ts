@@ -12,7 +12,9 @@ import type {
   Venue,
 } from './types'
 
-const TOKEN_REGEX = /[vc]_[A-Za-z0-9_-]{22}/
+// Token boundaries: don't match inside a longer token-like run, so a prefix
+// of a longer token can never be extracted by mistake.
+const TOKEN_REGEX = /(?<![A-Za-z0-9_-])[vc]_[A-Za-z0-9_-]{22}(?![A-Za-z0-9_-])/
 
 /**
  * Pull an Amulock token (guest claim QR or venue QR) out of raw scanned or typed text.

@@ -4,7 +4,7 @@ import { isApiError } from '../api/client'
 import { useCollectClaim, useCreatePositions, useCurrentEvent, useOccupancy, useUpdatePosition } from '../api/queries'
 import type { Claim, CreatePositionsInput, Position } from '../api/types'
 import { ClaimCard } from '../components/ClaimCard'
-import { MoveClaimModal } from '../components/ClaimModals'
+import { MoveClaimModal, claimActionError, claimActions } from '../components/ClaimModals'
 import { PositionGrid, PositionLegend } from '../components/PositionGrid'
 import { Button, Card, ConfirmDialog, ErrorBanner, Field, Input, LoadingPanel, Modal, PageHeader, SuccessBanner } from '../components/ui'
 import { useI18n, type TFunction } from '../i18n'
@@ -18,6 +18,10 @@ function positionErrorText(error: unknown, t: TFunction): string {
   return isApiError(error) ? error.message : t('err.createPositions')
 }
 
+function updatePositionErrorText(error: unknown, t: TFunction): string {
+  return isApiError(error) ? error.message : t('err.updatePosition')
+}
+
 export function PositionsPage() {
   const current = useCurrentEvent(12000)
   const openEvent = current.data ?? null
@@ -28,11 +32,19 @@ export function PositionsPage() {
   const { t } = useI18n()
 
   const [addOpen, setAddOpen] = useState(false)
-  const [selected, setSelected] = useState<{ position: Position; claim: Claim | null } | null>(null)
+  // Store the id, derive { position, claim } at render time so the detail
+  // modal always reflects the latest polled occupancy.
+  const [selectedId, setSelectedId] = useState<string | null>(null)
   const [moveTarget, setMoveTarget] = useState<Claim | null>(null)
   const [collectTarget, setCollectTarget] = useState<Claim | null>(null)
   const [deactivateTarget, setDeactivateTarget] = useState<Position | null>(null)
   const [flash, setFlash] = useFlash()
+
+  const selected = useMemo(() => {
+    if (!selectedId) return null
+    const position = (positions.data ?? []).find((p) => p.id === selectedId) ?? null
+    return position ? { position, claim: occupiedBy.get(position.id) ?? null } : null
+  }, [selectedId, positions.data, occupiedBy])
 
   const zoneCount = useMemo(
     () => new Set((positions.data ?? []).map((position) => position.zone)).size,
@@ -42,7 +54,7 @@ export function PositionsPage() {
   function handleActivate(position: Position) {
     updatePosition.mutate({ positionId: position.id, isActive: true }, {
       onSuccess: () => {
-        setSelected(null)
+        setSelectedId(null)
         setFlash(t('flash.activated', { label: position.label }))
       },
     })
@@ -85,7 +97,7 @@ export function PositionsPage() {
           <PositionGrid
             positions={positions.data ?? []}
             occupiedBy={openEvent ? occupiedBy : undefined}
-            onOpenPosition={(position, claim) => setSelected({ position, claim })}
+            onOpenPosition={(position) => setSelectedId(position.id)}
           />
           <p className="mt-4 text-xs leading-relaxed text-basic/45">
             {openEvent
@@ -118,7 +130,7 @@ export function PositionsPage() {
       {/* Position detail */}
       <Modal
         open={Boolean(selected)}
-        onClose={() => setSelected(null)}
+        onClose={() => setSelectedId(null)}
         title={selected ? t('positions.positionTitle', { label: selected.position.label }) : ''}
       >
         {selected ? (
@@ -130,29 +142,16 @@ export function PositionsPage() {
                 </p>
                 <ClaimCard
                   claim={selected.claim}
-                  actions={
-                    <>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          setMoveTarget(selected.claim)
-                          setSelected(null)
-                        }}
-                      >
-                        {t('positions.moveClaim')}
-                      </Button>
-                      <Button
-                        size="sm"
-                        onClick={() => {
-                          setCollectTarget(selected.claim)
-                          setSelected(null)
-                        }}
-                      >
-                        {t('confirm.returnItems')}
-                      </Button>
-                    </>
-                  }
+                  actions={claimActions(selected.claim, {
+                    onMove: (claim) => {
+                      setMoveTarget(claim)
+                      setSelectedId(null)
+                    },
+                    onCollect: (claim) => {
+                      setCollectTarget(claim)
+                      setSelectedId(null)
+                    },
+                  }, t)}
                 />
               </>
             ) : selected.position.isActive ? (
@@ -165,7 +164,7 @@ export function PositionsPage() {
                     variant="outline"
                     onClick={() => {
                       setDeactivateTarget(selected.position)
-                      setSelected(null)
+                      setSelectedId(null)
                     }}
                   >
                     {t('positions.deactivate')}
@@ -175,6 +174,9 @@ export function PositionsPage() {
             ) : (
               <>
                 <p className="text-sm text-basic/70">{t('positions.inactive')}</p>
+                {updatePosition.isError ? (
+                  <ErrorBanner message={updatePositionErrorText(updatePosition.error, t)} />
+                ) : null}
                 <div className="flex justify-end">
                   <Button loading={updatePosition.isPending} onClick={() => handleActivate(selected.position)}>
                     {t('positions.activate')}
@@ -206,10 +208,8 @@ export function PositionsPage() {
         title={t('confirm.returnTitle')}
         message={t('confirm.returnMessage', { label: collectTarget?.position?.label ?? '—' })}
         confirmLabel={t('confirm.returnItems')}
+        error={collect.isError ? claimActionError(collect.error, t) : null}
       />
-      {collect.isError ? (
-        <ErrorBanner message={isApiError(collect.error) ? collect.error.message : t('err.returnItems')} />
-      ) : null}
 
       <ConfirmDialog
         open={Boolean(deactivateTarget)}
@@ -233,6 +233,7 @@ export function PositionsPage() {
             : t('positions.deactivatePlain')
         }
         confirmLabel={t('positions.deactivate')}
+        error={updatePosition.isError ? updatePositionErrorText(updatePosition.error, t) : null}
       />
     </div>
   )
@@ -289,13 +290,19 @@ function AddPositionsModal({ open, onClose, busy, error, onSubmit }: AddPosition
           <Input value={zone} onChange={(e) => setZone(e.target.value)} maxLength={20} placeholder="A" autoFocus />
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label={t('positions.fromNumber')} error={formError}>
+          <Field label={t('positions.fromNumber')}>
             <Input type="number" min={1} value={fromNumber} onChange={(e) => setFromNumber(e.target.value)} />
           </Field>
           <Field label={t('positions.toNumber')} hint={t('positions.toHint')}>
-            <Input type="number" min={1} value={toNumber} onChange={(e) => setToNumber(e.target.value)} placeholder="From" />
+            <Input type="number" min={1} value={toNumber} onChange={(e) => setToNumber(e.target.value)} />
           </Field>
         </div>
+        {/* The range is one unit — the error names the field it is about. */}
+        {formError ? (
+          <span className="inline-flex rounded-md bg-error/15 px-2 py-0.5 text-xs font-bold text-basic">
+            {formError}
+          </span>
+        ) : null}
         <p className="text-xs text-basic/45">{t('positions.rangeHint')}</p>
         {error ? <ErrorBanner message={error} /> : null}
         <div className="flex justify-end gap-2">
