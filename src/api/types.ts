@@ -1,0 +1,85 @@
+/** Types mirroring the Amulock API (http://localhost:5000/docs). */
+
+export type ContactType = 'phone' | 'email'
+export type ClaimStatus = 'pending' | 'stored' | 'collected' | 'unclaimed'
+export type ClaimSource = 'guest' | 'staff'
+export type EventStatus = 'draft' | 'open' | 'closed'
+
+export interface Position {
+  id: string
+  zone: string
+  number: number
+  /** e.g. "B-12", or just "12" for venues without zones. */
+  label: string
+  isActive: boolean
+}
+
+export interface Venue {
+  id: string
+  name: string
+  /** Encode in the venue QR that guests scan. */
+  venueToken: string
+}
+
+export interface Event {
+  id: string
+  name: string
+  startsAt: string
+  /** Text shown to guests, e.g. a drinks offer. */
+  offerText: string | null
+  status: EventStatus
+  createdAt: string
+  openedAt: string | null
+  closedAt: string | null
+}
+
+export interface Claim {
+  id: string
+  eventId: string
+  status: ClaimStatus
+  source: ClaimSource
+  contactType: ContactType
+  /** Masked; null once erased. */
+  contactHint: string | null
+  note: string | null
+  position: Position | null
+  createdAt: string
+  storedAt: string | null
+  collectedAt: string | null
+}
+
+export interface CreateEventInput {
+  name: string
+  startsAt: string
+  offerText?: string | null
+}
+
+export interface UpdateEventInput {
+  name?: string
+  startsAt?: string
+  /** Send null to clear. */
+  offerText?: string | null
+}
+
+export interface CreatePositionsInput {
+  zone: string
+  fromNumber: number
+  toNumber?: number
+}
+
+export interface CreateStaffClaimInput {
+  contactType: ContactType
+  contact: string
+  note?: string | null
+  /** Store it right away: at positionId if given, else the next free position. */
+  store?: boolean
+  /** Choosing a position implies storing. */
+  positionId?: string | null
+}
+
+export interface SearchClaimsInput {
+  contactType: ContactType
+  contact: string
+  /** Omit / null to search every event of the venue. */
+  eventId?: string | null
+}

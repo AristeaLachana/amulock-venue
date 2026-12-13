@@ -1,0 +1,149 @@
+import { ClerkProvider, SignIn, SignUp, useAuth } from '@clerk/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { useEffect } from 'react'
+import { AlertTriangle } from 'lucide-react'
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
+import { setTokenGetter, isApiError } from './api/client'
+import { AppShell } from './components/AppShell'
+import { DashboardPage } from './pages/DashboardPage'
+import { DropoffPage } from './pages/DropoffPage'
+import { EventDetailPage } from './pages/EventDetailPage'
+import { EventsPage } from './pages/EventsPage'
+import { PickupPage } from './pages/PickupPage'
+import { PositionsPage } from './pages/PositionsPage'
+import { LanguageProvider, useI18n } from './i18n'
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 4_000,
+      refetchOnWindowFocus: true,
+      retry: (failureCount, error) => {
+        if (isApiError(error)) {
+          // A brand-new session token may not have settled yet — allow one retry.
+          if (error.code === 'UnauthorizedError') return failureCount < 1
+          // The API reports user errors as 4xx with an {error, message} body.
+          if (error.status >= 400 && error.status < 500) return false
+        }
+        return failureCount < 2
+      },
+    },
+  },
+})
+
+/** Bridges the Clerk session token into the API client. */
+function TokenBridge() {
+  const { getToken } = useAuth()
+  useEffect(() => {
+    setTokenGetter(getToken)
+  }, [getToken])
+  return null
+}
+
+function RequireAuth() {
+  const { isLoaded, isSignedIn } = useAuth()
+  const { t } = useI18n()
+  if (!isLoaded) {
+    return (
+      <AuthScreen>
+        <div className="flex items-center gap-3 rounded-card border border-gold/18 bg-surface px-8 py-6 text-sm font-medium text-cream/70 shadow-card">
+          <img src="/logo-mark.png" alt="" className="h-5 w-auto animate-pulse" />
+          {t('auth.loadingSession')}
+        </div>
+      </AuthScreen>
+    )
+  }
+  if (!isSignedIn) return <Navigate to="/sign-in" replace />
+  return <Outlet />
+}
+
+/**
+ * Cream page around Clerk's default light sign-in card, branded with the
+ * Amulock wordmark (the logo carries its own cream background).
+ */
+function AuthScreen({ children }: { children: React.ReactNode }) {
+  const { t } = useI18n()
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center gap-8 bg-basic px-4 py-10">
+      <div className="flex flex-col items-center gap-2">
+        <img src="/logo-full.png" alt="Amulock" className="h-14 w-auto" />
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-basic/50">{t('shell.console')}</p>
+      </div>
+      {children}
+    </div>
+  )
+}
+
+/** Developer-facing setup screen — deliberately kept in English. */
+function MissingKeyScreen() {
+  return (
+    <AuthScreen>
+      <div className="w-full max-w-md rounded-card border border-gold/18 bg-surface p-8 text-center shadow-card">
+        <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-error/15 text-error">
+          <AlertTriangle className="size-7" />
+        </div>
+        <h1 className="mt-4 text-lg font-bold text-cream">Clerk key missing</h1>
+        <p className="mt-2 text-sm text-cream/60">
+          Add your Clerk publishable key to <code className="rounded bg-basic px-1.5 py-0.5 text-xs text-cream/80">.env</code> in the project root:
+        </p>
+        <p className="mt-2 rounded-control bg-basic px-3 py-2 font-mono text-xs text-cream/80">
+          VITE_CLERK_PUBLISHABLE_KEY=pk_…
+        </p>
+        <p className="mt-3 text-xs text-cream/40">
+          The dev server restarts automatically. Full setup guide in <code>README.md</code>.
+        </p>
+      </div>
+    </AuthScreen>
+  )
+}
+
+const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY
+
+function ClerkApp() {
+  return (
+    <ClerkProvider publishableKey={publishableKey}>
+      <QueryClientProvider client={queryClient}>
+        <TokenBridge />
+        <BrowserRouter>
+          <Routes>
+            <Route
+              path="/sign-in/*"
+              element={
+                <AuthScreen>
+                  <SignIn path="/sign-in" routing="path" signUpUrl="/sign-up" />
+                </AuthScreen>
+              }
+            />
+            <Route
+              path="/sign-up/*"
+              element={
+                <AuthScreen>
+                  <SignUp path="/sign-up" routing="path" signInUrl="/sign-in" />
+                </AuthScreen>
+              }
+            />
+            <Route element={<RequireAuth />}>
+              <Route element={<AppShell />}>
+                <Route path="/" element={<DashboardPage />} />
+                <Route path="/drop-off" element={<DropoffPage />} />
+                <Route path="/pickup" element={<PickupPage />} />
+                <Route path="/positions" element={<PositionsPage />} />
+                <Route path="/events" element={<EventsPage />} />
+                <Route path="/events/:eventId" element={<EventDetailPage />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Route>
+            </Route>
+          </Routes>
+        </BrowserRouter>
+      </QueryClientProvider>
+    </ClerkProvider>
+  )
+}
+
+export default function App() {
+  return (
+    <LanguageProvider>
+      {publishableKey ? <ClerkApp /> : <MissingKeyScreen />}
+    </LanguageProvider>
+  )
+}

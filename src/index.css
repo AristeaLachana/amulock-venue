@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+/*
+ * Amulock design tokens, taken from the guest app's style.css.
+ * Tailwind v4 has no config file — tokens live in this @theme block:
+ *   bg-basic / bg-surface / bg-gold / bg-cream, text-*, border-*, …
+ *   rounded-card (24px), rounded-control (14px), shadow-card, shadow-glow,
+ *   animate-card-in (guest's card entrance).
+ */
+@theme {
+  --color-basic: #171a22;
+  --color-surface: #232733;
+  --color-gold: #d6b77a;
+  --color-cream: #f4f1ea;
+  --color-error: #ff9b8a;
+
+  --font-sans: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+
+  --radius-card: 24px;
+  --radius-control: 14px;
+
+  /* Paper ledger: soft shadow for light cards. */
+  --shadow-card: 0 8px 24px rgba(23, 26, 34, 0.10);
+  --shadow-glow: 0 6px 18px rgba(214, 183, 122, 0.28);
+
+  --animate-card-in: card-in 0.5s ease both;
+
+  @keyframes card-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background-color: var(--color-cream);
+  color: var(--color-basic);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Match the guest app: no card entrance animation when motion is reduced. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-card-in {
+    animation: none;
+  }
+}

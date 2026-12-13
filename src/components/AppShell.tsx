@@ -1,0 +1,116 @@
+import { UserButton } from '@clerk/react'
+import { CalendarDays, LayoutDashboard, LayoutGrid, PackageCheck, PackagePlus } from 'lucide-react'
+import { NavLink, Outlet } from 'react-router-dom'
+import { useCurrentEvent, useVenue } from '../api/queries'
+import { LangToggle, useI18n, type TextKey } from '../i18n'
+
+const NAV: { to: string; labelKey: TextKey; icon: typeof LayoutDashboard; end: boolean }[] = [
+  { to: '/', labelKey: 'nav.dashboard', icon: LayoutDashboard, end: true },
+  { to: '/drop-off', labelKey: 'nav.dropoff', icon: PackagePlus, end: false },
+  { to: '/pickup', labelKey: 'nav.pickup', icon: PackageCheck, end: false },
+  { to: '/positions', labelKey: 'nav.positions', icon: LayoutGrid, end: false },
+  { to: '/events', labelKey: 'nav.events', icon: CalendarDays, end: false },
+]
+
+export function AppShell() {
+  const venue = useVenue()
+  const current = useCurrentEvent(12000)
+  const { t } = useI18n()
+  const venueName = venue.data?.name
+  const venueMissing = venue.isSuccess && venue.data === null
+
+  return (
+    <div className="min-h-screen bg-cream">
+      {/* Sidebar (desktop) */}
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col bg-basic md:flex">
+        <div className="flex items-center gap-3 px-5 py-5">
+          <img src="/logo-mark.png" alt="" className="h-10 w-auto" />
+          <div className="min-w-0">
+            <p className="text-base font-extrabold leading-tight tracking-wide text-gold">Amulock</p>
+            <p className="text-xs font-medium text-cream/50">{t('shell.console')}</p>
+          </div>
+        </div>
+        <div className="px-5 pb-4">
+          <p className="truncate text-sm font-semibold text-cream/80" title={venueName ?? undefined}>
+            {venueName ?? (venue.isLoading ? '…' : t('shell.venueFallback'))}
+          </p>
+        </div>
+        <nav className="flex-1 space-y-1 px-3">
+          {NAV.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              className={({ isActive }) =>
+                `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
+                  isActive ? 'bg-gold/15 text-gold' : 'text-cream/60 hover:bg-white/5 hover:text-cream'
+                }`
+              }
+            >
+              <item.icon className="size-5 shrink-0" />
+              {t(item.labelKey)}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="border-t border-cream/10 px-5 py-4">
+          <UserButton />
+        </div>
+      </aside>
+
+      {/* Main column */}
+      <div className="flex min-h-screen flex-col md:pl-64">
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-basic/12 bg-cream/95 px-4 py-3 backdrop-blur md:px-8">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <img src="/logo-mark.png" alt="" className="h-7 w-auto md:hidden" />
+            {current.data ? (
+              <span className="flex min-w-0 items-center gap-2 rounded-full bg-gold px-3 py-1.5 text-xs font-bold text-basic">
+                <span className="size-2 shrink-0 animate-pulse rounded-full bg-basic" />
+                <span className="truncate">{t('shell.live', { name: current.data.name })}</span>
+              </span>
+            ) : (
+              <span className="rounded-full bg-basic/10 px-3 py-1.5 text-xs font-bold text-basic/60">
+                {t('shell.closed')}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-3">
+            <LangToggle />
+            <div className="origin-right scale-90">
+              <UserButton />
+            </div>
+          </div>
+        </header>
+
+        {venueMissing && (
+          <div className="border-b border-amber-500/40 bg-amber-400/20 px-4 py-3 text-sm leading-relaxed text-amber-800 md:px-8">
+            <strong className="font-bold text-amber-800">{t('shell.venueMissingTitle')}</strong>{' '}
+            {t('shell.venueMissingBody')}
+          </div>
+        )}
+
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-6 md:px-8 md:pb-10">
+          <Outlet />
+        </main>
+      </div>
+
+      {/* Bottom tab bar (mobile) */}
+      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-basic/12 bg-cream/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+        {NAV.map((item) => (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            end={item.end}
+            className={({ isActive }) =>
+              `flex flex-col items-center gap-1 border-t-2 py-2.5 text-[11px] font-semibold ${
+                isActive ? 'border-gold text-basic' : 'border-transparent text-basic/50'
+              }`
+            }
+          >
+            <item.icon className="size-5" />
+            {t(item.labelKey)}
+          </NavLink>
+        ))}
+      </nav>
+    </div>
+  )
+}
