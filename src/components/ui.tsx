@@ -238,10 +238,10 @@ export function SourceBadge({ source }: { source: ClaimSource }) {
 
 // ---------------------------------------------------------------- Feedback
 
-/** Stamped notice — the dark ink fill keeps the colored text readable on the paper page and cards. */
+/** Paper notice — salmon wash with ink text, matching Field's error treatment. */
 export function ErrorBanner({ message, children }: { message: string; children?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-error/30 bg-basic px-4 py-3 text-sm text-error">
+    <div role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl border border-error/40 bg-error/15 px-4 py-3 text-sm text-basic">
       <AlertTriangle className="size-5 shrink-0" />
       <span className="min-w-0 flex-1 font-medium">{message}</span>
       {children}
@@ -249,10 +249,11 @@ export function ErrorBanner({ message, children }: { message: string; children?:
   )
 }
 
+/** Paper notice — emerald wash, ink text, green check (matches the DropoffPage success panel). */
 export function SuccessBanner({ message }: { message: string }) {
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-emerald-400/30 bg-basic px-4 py-3 text-sm font-medium text-emerald-300">
-      <CircleCheck className="size-5 shrink-0" />
+    <div role="status" className="flex items-center gap-3 rounded-2xl border border-emerald-600/30 bg-emerald-400/15 px-4 py-3 text-sm font-medium text-basic">
+      <CircleCheck className="size-5 shrink-0 text-emerald-600" />
       {message}
     </div>
   )
