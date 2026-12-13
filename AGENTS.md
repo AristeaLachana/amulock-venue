@@ -12,7 +12,7 @@ Frontend only: the Amulock API (FastAPI, Swagger at `http://localhost:5000/docs`
 ## Hard constraints
 
 - **Port 5173 is fixed** (`strictPort: true` in `vite.config.ts`): the API's CORS allows exactly `http://localhost:5173`. Never change the port or CORS breaks.
-- **`.env` is required for the app to render** — `VITE_CLERK_PUBLISHABLE_KEY` (without it, App.tsx shows a "Clerk key missing" screen; the dev server auto-restarts on `.env` changes). `VITE_API_URL` is optional, defaults to `http://localhost:5000`.
+- **`.env` is required for the app to render** — `VITE_CLERK_PUBLISHABLE_KEY` (without it, App.tsx shows a "Clerk key missing" screen; the dev server auto-restarts on `.env` changes). `VITE_API_URL` is optional, defaults to `http://localhost:5000`; so is `VITE_GUEST_APP_URL` (guest app the venue QR points at, defaults to the deployed guest app) — set it to a local guest app when testing the QR flow end-to-end.
 - TypeScript is strict with `noUnusedLocals` / `noUnusedParameters` (unused code fails the build) and `verbatimModuleSyntax` (type-only imports must use `import type { … }`).
 - Tailwind v4 runs through the Vite plugin with **no `tailwind.config` file** — all styling is utility classes; theme values live in `src/index.css`.
 

@@ -12,7 +12,7 @@ interface VenueQrModalProps {
 }
 
 /** Guest app URL the venue QR points at; the venue token rides in ?counter=. */
-const GUEST_APP_URL = 'https://9xq9gn5h-5174.euw.devtunnels.ms//'
+const GUEST_APP_URL = import.meta.env.VITE_GUEST_APP_URL
 
 /** The venue QR guests scan to open Amulock and create their claim. */
 export function VenueQrModal({ open, onClose, venue }: VenueQrModalProps) {

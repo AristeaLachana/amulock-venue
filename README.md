@@ -44,6 +44,7 @@ The app runs at **http://localhost:5173** (the port is fixed — the API's CORS 
 | --- | --- | --- | --- |
 | `VITE_CLERK_PUBLISHABLE_KEY` | yes | — | Your Clerk application's publishable key (`pk_test_…` / `pk_live_…`) |
 | `VITE_API_URL` | no | `http://localhost:5000` | Base URL of the Amulock API |
+| `VITE_GUEST_APP_URL` | no | `https://amulock-guest.aristealachana.workers.dev` | URL of the Amulock guest app — target of the venue QR (`?counter=<token>`) |
 
 ## Clerk setup (one-time)
 
