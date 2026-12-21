@@ -183,7 +183,7 @@ const en = {
     'For guests with no signal or working phone: create the claim here, store it like any other, and find the guest by this contact at pickup.',
   'dropoff.guestPhone': 'Guest phone',
   'dropoff.guestEmail': 'Guest email',
-  'dropoff.phoneInvalid': 'Enter a valid phone number, e.g. +30 69 123 45 67.',
+  'dropoff.phoneInvalid': 'Enter the phone number in international format, e.g. +30 69 123 45 67.',
   'dropoff.emailInvalid': 'Enter a valid email address.',
   'dropoff.note': 'Note',
   'dropoff.noteHint': 'Optional — one line about the items, e.g. “black jacket + red scarf”.',
@@ -224,7 +224,6 @@ const en = {
   'pickup.scopeEventHint': 'Only claims from the open event.',
   'pickup.scopeAllHint': 'Every event of your venue — useful for items left behind after closing.',
   'pickup.findClaims': 'Find claims',
-  'pickup.minChars': 'Enter at least 3 characters.',
   'pickup.anotherEvent': 'Another event',
   'pickup.goToDropoff': 'Go to drop-off',
 
@@ -579,7 +578,7 @@ const el: Record<keyof typeof en, string> = {
     'Για επισκέπτες χωρίς σήμα ή λειτουργούν κινητό: δημιούργησε το δελτίο εδώ, αποθήκευσέ το σαν οποιοδήποτε άλλο και βρες τον επισκέπτη από αυτό το στοιχείο στην παραλαβή.',
   'dropoff.guestPhone': 'Κινητό επισκέπτη',
   'dropoff.guestEmail': 'Email επισκέπτη',
-  'dropoff.phoneInvalid': 'Συμπλήρωσε έγκυρο αριθμό τηλεφώνου, π.χ. +30 69 123 45 67.',
+  'dropoff.phoneInvalid': 'Συμπλήρωσε τον αριθμό σε διεθνή μορφή, π.χ. +30 69 123 45 67.',
   'dropoff.emailInvalid': 'Συμπλήρωσε έγκυρη διεύθυνση email.',
   'dropoff.note': 'Σημείωση',
   'dropoff.noteHint': 'Προαιρετικό — μία γραμμή για τα αντικείμενα, π.χ. «μαύρο μπουφάν + κόκκινο κασκόλ».',
@@ -619,7 +618,6 @@ const el: Record<keyof typeof en, string> = {
   'pickup.scopeEventHint': 'Μόνο δελτία της ανοιχτής εκδήλωσης.',
   'pickup.scopeAllHint': 'Όλες οι εκδηλώσεις του χώρου σου — χρήσιμο για αντικείμενα που ξέμειναν μετά το κλείσιμο.',
   'pickup.findClaims': 'Αναζήτηση δελτίων',
-  'pickup.minChars': 'Συμπλήρωσε τουλάχιστον 3 χαρακτήρες.',
   'pickup.anotherEvent': 'Άλλη εκδήλωση',
   'pickup.goToDropoff': 'Πήγαινε στην κατάθεση',
 

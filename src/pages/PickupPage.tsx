@@ -12,7 +12,7 @@ import { QrScanner } from '../components/QrScanner'
 import { TokenInput } from '../components/TokenInput'
 import { Button, Card, ConfirmDialog, EmptyState, ErrorBanner, Field, Input, LoadingPanel, PageHeader, Segmented, SuccessBanner } from '../components/ui'
 import { useI18n } from '../i18n'
-import { formatDate, useFlash } from '../utils'
+import { formatDate, isValidContact, useFlash } from '../utils'
 
 type LookupFailure = 'not-found' | 'other'
 
@@ -325,8 +325,8 @@ function SearchClaimsForm({ eventId, busy, onSubmit }: SearchClaimsFormProps) {
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
     const trimmed = contact.trim()
-    if (trimmed.length < 3) {
-      setError(t('pickup.minChars'))
+    if (!isValidContact(contactType, trimmed)) {
+      setError(contactType === 'phone' ? t('dropoff.phoneInvalid') : t('dropoff.emailInvalid'))
       return
     }
     setError(null)
@@ -361,6 +361,7 @@ function SearchClaimsForm({ eventId, busy, onSubmit }: SearchClaimsFormProps) {
           placeholder={contactType === 'phone' ? '+30 69 123 45 67' : 'guest@example.com'}
           autoComplete="off"
           inputMode={contactType === 'phone' ? 'tel' : 'email'}
+          maxLength={254}
         />
       </Field>
       {eventId ? (

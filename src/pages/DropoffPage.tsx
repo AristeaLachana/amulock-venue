@@ -13,7 +13,7 @@ import { QrScanner } from '../components/QrScanner'
 import { TokenInput } from '../components/TokenInput'
 import { Button, Card, ConfirmDialog, ErrorBanner, Field, Input, LoadingPanel, PageHeader, Segmented, SuccessBanner, Textarea } from '../components/ui'
 import { useI18n } from '../i18n'
-import { formatDateTime, useFlash } from '../utils'
+import { formatDateTime, isValidContact, useFlash } from '../utils'
 
 type LookupFailure = 'not-found' | 'other'
 
@@ -372,11 +372,7 @@ function ManualClaimForm({ positions, occupiedBy, freeCount, busy, error, onSubm
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
     const trimmed = contact.trim()
-    const invalid =
-      contactType === 'phone'
-        ? !/^[+()\-.\s\d]{3,254}$/.test(trimmed)
-        : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)
-    if (invalid) {
+    if (!isValidContact(contactType, trimmed)) {
       setContactError(contactType === 'phone' ? t('dropoff.phoneInvalid') : t('dropoff.emailInvalid'))
       return
     }
@@ -418,6 +414,7 @@ function ManualClaimForm({ positions, occupiedBy, freeCount, busy, error, onSubm
           placeholder={contactType === 'phone' ? '+30 69 123 45 67' : 'guest@example.com'}
           autoComplete="off"
           inputMode={contactType === 'phone' ? 'tel' : 'email'}
+          maxLength={254}
           autoFocus
         />
       </Field>
