@@ -1,22 +1,56 @@
 import { ClerkProvider, SignIn, SignUp, useAuth } from '@clerk/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { setTokenGetter, isApiError } from './api/client'
 import { AppShell } from './components/AppShell'
+import { ErrorBoundary, AppErrorFallback, boundaryResets } from './components/ErrorBoundary'
 import { LanguageProvider, useI18n } from './i18n'
 import { LandingPage } from './pages/LandingPage'
 import { LoadingPanel } from './components/ui'
 
+/**
+ * `lazy` for a route page, with one difference: React keeps a rejected lazy rejected for
+ * good, so a page whose chunk failed to load (e.g. right after a redeploy) could never load
+ * again in this tab — the error card's "Try again" would just rethrow. After a failure, the
+ * page imports again from its first mount that follows an ErrorBoundary starting over (the
+ * browser doesn't cache a failed module fetch either). Until a load fails, all mounts share
+ * one lazy, so a page that loaded fine is served synchronously, as with plain `lazy`.
+ */
+function lazyPage(load: () => Promise<{ default: ComponentType<unknown> }>) {
+  let failed = false
+  let resetsAtFailure = 0
+  const attempt = () =>
+    load().catch((error: unknown) => {
+      failed = true
+      resetsAtFailure = boundaryResets()
+      throw error
+    })
+  let page = lazy(attempt)
+  return function LazyPage() {
+    // Decided once per mount. React re-mounts a suspended subtree several times while
+    // unwinding a rejection; those mounts must keep the rejected lazy, so the error reaches
+    // the boundary instead of each of them starting a new download.
+    const [fresh] = useState(() => {
+      if (!failed || boundaryResets() === resetsAtFailure) return null
+      failed = false
+      return (page = lazy(attempt))
+    })
+    // JSX needs a capitalized name to treat it as a component rather than a tag.
+    const Page = fresh ?? page
+    return <Page />
+  }
+}
+
 // The console pages (and their heavier deps, e.g. html5-qrcode) load in their
 // own chunks; the public landing page stays in the entry bundle.
-const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })))
-const DropoffPage = lazy(() => import('./pages/DropoffPage').then((m) => ({ default: m.DropoffPage })))
-const PickupPage = lazy(() => import('./pages/PickupPage').then((m) => ({ default: m.PickupPage })))
-const PositionsPage = lazy(() => import('./pages/PositionsPage').then((m) => ({ default: m.PositionsPage })))
-const EventsPage = lazy(() => import('./pages/EventsPage').then((m) => ({ default: m.EventsPage })))
-const EventDetailPage = lazy(() => import('./pages/EventDetailPage').then((m) => ({ default: m.EventDetailPage })))
+const DashboardPage = lazyPage(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })))
+const DropoffPage = lazyPage(() => import('./pages/DropoffPage').then((m) => ({ default: m.DropoffPage })))
+const PickupPage = lazyPage(() => import('./pages/PickupPage').then((m) => ({ default: m.PickupPage })))
+const PositionsPage = lazyPage(() => import('./pages/PositionsPage').then((m) => ({ default: m.PositionsPage })))
+const EventsPage = lazyPage(() => import('./pages/EventsPage').then((m) => ({ default: m.EventsPage })))
+const EventDetailPage = lazyPage(() => import('./pages/EventDetailPage').then((m) => ({ default: m.EventDetailPage })))
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -206,7 +240,9 @@ function ClerkApp() {
 export default function App() {
   return (
     <LanguageProvider>
-      {publishableKey ? <ClerkApp /> : <MissingKeyScreen />}
+      <ErrorBoundary fallback={(reset) => <AppErrorFallback onRetry={reset} />}>
+        {publishableKey ? <ClerkApp /> : <MissingKeyScreen />}
+      </ErrorBoundary>
     </LanguageProvider>
   )
 }

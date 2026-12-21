@@ -1,9 +1,10 @@
 import { UserButton } from '@clerk/react'
 import { CalendarDays, LayoutDashboard, LayoutGrid, PackageCheck, PackagePlus } from 'lucide-react'
 import { Suspense } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { useLocation, NavLink, Outlet } from 'react-router-dom'
 import { useCurrentEvent, useVenue } from '../api/queries'
 import { LangToggle, useI18n, type TextKey } from '../i18n'
+import { ErrorBoundary, PageErrorFallback } from './ErrorBoundary'
 import { LoadingPanel } from './ui'
 
 const NAV: { to: string; labelKey: TextKey; icon: typeof LayoutDashboard; end: boolean }[] = [
@@ -17,6 +18,7 @@ const NAV: { to: string; labelKey: TextKey; icon: typeof LayoutDashboard; end: b
 export function AppShell() {
   const venue = useVenue()
   const current = useCurrentEvent(12000)
+  const location = useLocation()
   const { t } = useI18n()
   const venueName = venue.data?.name
   const venueMissing = venue.isSuccess && venue.data === null
@@ -96,9 +98,11 @@ export function AppShell() {
         )}
 
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-6 md:px-8 md:pb-10">
-          <Suspense fallback={<LoadingPanel />}>
-            <Outlet />
-          </Suspense>
+          <ErrorBoundary resetKey={location.pathname} fallback={(reset) => <PageErrorFallback onRetry={reset} />}>
+            <Suspense fallback={<LoadingPanel />}>
+              <Outlet />
+            </Suspense>
+          </ErrorBoundary>
         </main>
       </div>
 

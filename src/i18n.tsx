@@ -106,6 +106,11 @@ const en = {
   'err.createPositions': 'Could not create the positions.',
   'err.updatePosition': 'Could not update the position.',
 
+  // -- Error boundary
+  'error.title': 'Something went wrong',
+  'error.body': 'This screen ran into an unexpected error. Reload the page to carry on.',
+  'error.reload': 'Reload page',
+
   // -- Flash messages
   'flash.venueRenamed': 'Venue renamed — guests will see the new name.',
   'flash.eventLiveNamed': '“{name}” is live.',
@@ -500,6 +505,11 @@ const el: Record<keyof typeof en, string> = {
   'err.createClaim': 'Δεν ήταν δυνατή η δημιουργία του δελτίου.',
   'err.createPositions': 'Δεν ήταν δυνατή η δημιουργία των θέσεων.',
   'err.updatePosition': 'Δεν ήταν δυνατή η ενημέρωση της θέσης.',
+
+  // -- Error boundary
+  'error.title': 'Προέκυψε σφάλμα',
+  'error.body': 'Αυτή η οθόνα αντιμετώπισε ένα απροσδόκητο σφάλμα. Ανανέωσε τη σελίδα για να συνεχίσεις.',
+  'error.reload': 'Ανανέωση σελίδας',
 
   // -- Flash messages
   'flash.venueRenamed': 'Ο χώρος μετονομάστηκε — οι επισκέπτες θα βλέπουν το νέο όνομα.',
