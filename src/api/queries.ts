@@ -130,6 +130,21 @@ export function useCloseEvent() {
   })
 }
 
+export function useDeleteEvent() {
+  const queryClient = useQueryClient()
+  const { invalidateEvents } = useInvalidations()
+  return useMutation({
+    mutationFn: (eventId: string) => api.deleteEvent(eventId),
+    onSuccess: (_deleted, eventId) => {
+      // Gone for good: drop its cached detail and claims instead of refetching a 404
+      // when the browser's Back button lands on the dead URL.
+      queryClient.removeQueries({ queryKey: ['event', eventId] })
+      queryClient.removeQueries({ queryKey: ['eventClaims', eventId] })
+      invalidateEvents()
+    },
+  })
+}
+
 export function useCreatePositions() {
   const { invalidatePositions } = useInvalidations()
   return useMutation({

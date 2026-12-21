@@ -10,7 +10,8 @@ guest QR codes — with a phone/email fallback for guests without a working phon
 - **Positions** — create ranges of positions per zone (e.g. zone `A`, 1–40 → `A-1`…`A-40`), activate/deactivate, and
   see live free/occupied state during an open event.
 - **Events** — create draft events (name, start, guest-facing offer text), open the cloakroom, close it at the end of
-  the night (stored claims become unclaimed, pending ones are deleted).
+  the night (stored claims become unclaimed, pending ones are deleted). Drafts and closed events without claims can be
+  deleted.
 - **Drop-off** — scan the guest's QR, pick a free position (or use the next free one), store the items. Each claim
   takes exactly one position and can carry a note.
 - **Pickup** — scan the guest's QR and return the items.
@@ -110,7 +111,7 @@ src/
 │   ├── client.ts       #   fetch wrapper: Clerk token, {error, message} envelope → ApiError
 │   ├── amulock.ts      #   typed endpoint map + QR token extraction
 │   └── queries.ts      #   TanStack Query hooks (venue, events, positions, claims, mutations)
-├── components/         # AppShell, QrScanner, PositionGrid/Picker, ClaimCard, modals, UI kit
+├── components/         # AppShell, ErrorBoundary, QrScanner, PositionGrid/Picker, ClaimCard, modals, UI kit
 └── pages/              # Dashboard, Drop-off, Pickup, Positions, Events, Event detail
 ```
 

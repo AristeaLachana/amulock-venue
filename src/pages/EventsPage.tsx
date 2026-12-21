@@ -1,25 +1,38 @@
 import { CalendarDays, Plus } from 'lucide-react'
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { isApiError } from '../api/client'
-import { useCloseEvent, useEvents, useOpenEvent } from '../api/queries'
+import { useCloseEvent, useDeleteEvent, useEvents, useOpenEvent } from '../api/queries'
 import type { Event } from '../api/types'
 import { EventFormModal } from '../components/EventFormModal'
 import { Button, Card, ConfirmDialog, EmptyState, ErrorBanner, EventStatusBadge, LoadingPanel, PageHeader, SuccessBanner } from '../components/ui'
 import { useI18n } from '../i18n'
-import { openEventErrorText } from '../messages'
+import { deleteEventErrorText, openEventErrorText } from '../messages'
 import { formatDateTime, useFlash } from '../utils'
 
 export function EventsPage() {
   const events = useEvents()
   const openEvent = useOpenEvent()
   const closeEvent = useCloseEvent()
+  const deleteEvent = useDeleteEvent()
   const { t } = useI18n()
 
   const [createOpen, setCreateOpen] = useState(false)
   const [editEvent, setEditEvent] = useState<Event | null>(null)
   const [closeTarget, setCloseTarget] = useState<Event | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<Event | null>(null)
   const [flash, setFlash] = useFlash()
+
+  // A delete from the detail page lands here with its confirmation in router state. Show it
+  // once and drop it from history, so a later Back doesn't replay it.
+  const location = useLocation()
+  const navigate = useNavigate()
+  const incomingFlash = (location.state as { flash?: string } | null)?.flash ?? null
+  useEffect(() => {
+    if (!incomingFlash) return
+    setFlash(incomingFlash)
+    navigate(location.pathname, { replace: true, state: null })
+  }, [incomingFlash, location.pathname, navigate, setFlash])
 
   return (
     <div className="space-y-6">
@@ -81,6 +94,9 @@ export function EventsPage() {
                     <Button size="sm" variant="outline" onClick={() => setEditEvent(event)}>
                       {t('common.edit')}
                     </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setDeleteTarget(event)}>
+                      {t('events.delete')}
+                    </Button>
                   </>
                 ) : event.status === 'open' ? (
                   <>
@@ -132,6 +148,30 @@ export function EventsPage() {
         message={t('confirm.closeMessage')}
         confirmLabel={t('confirm.closeButton')}
         error={closeEvent.isError ? (isApiError(closeEvent.error) ? closeEvent.error.message : t('err.closeEvent')) : null}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => {
+          setDeleteTarget(null)
+          deleteEvent.reset()
+        }}
+        onConfirm={() => {
+          const target = deleteTarget
+          if (!target) return
+          deleteEvent.mutate(target.id, {
+            onSuccess: () => {
+              setDeleteTarget(null)
+              setFlash(t('flash.eventDeletedNamed', { name: target.name }))
+            },
+          })
+        }}
+        busy={deleteEvent.isPending}
+        danger
+        title={t('confirm.deleteEventTitle')}
+        message={t('confirm.deleteEventDraft', { name: deleteTarget?.name ?? '' })}
+        confirmLabel={t('confirm.deleteButton')}
+        error={deleteEvent.isError ? deleteEventErrorText(deleteEvent.error, t) : null}
       />
     </div>
   )

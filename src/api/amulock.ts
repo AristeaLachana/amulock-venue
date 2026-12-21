@@ -38,6 +38,8 @@ export const api = {
   updateEvent: (eventId: string, input: UpdateEventInput) => http.patch<Event>(`/api/v1/venue/events/${eventId}`, input),
   openEvent: (eventId: string) => http.post<Event>(`/api/v1/venue/events/${eventId}/open`),
   closeEvent: (eventId: string) => http.post<Event>(`/api/v1/venue/events/${eventId}/close`),
+  /** Deletes a draft, or a closed event that holds no claims. Returns 204. */
+  deleteEvent: (eventId: string) => http.delete<void>(`/api/v1/venue/events/${eventId}`),
   listEventClaims: (eventId: string, status?: ClaimStatus) =>
     http.get<Claim[]>(`/api/v1/venue/events/${eventId}/claims${status ? `?status=${encodeURIComponent(status)}` : ''}`),
 

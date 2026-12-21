@@ -1,15 +1,15 @@
 import { ChevronLeft, Inbox } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { isApiError } from '../api/client'
-import { useCloseEvent, useCollectClaim, useEvent, useEventClaims, useOpenEvent } from '../api/queries'
+import { useCloseEvent, useCollectClaim, useDeleteEvent, useEvent, useEventClaims, useOpenEvent } from '../api/queries'
 import type { Claim, ClaimStatus } from '../api/types'
 import { ClaimCard } from '../components/ClaimCard'
 import { MoveClaimModal, StoreClaimModal, claimActionError, claimActions } from '../components/ClaimModals'
 import { EventFormModal } from '../components/EventFormModal'
 import { Button, Card, ConfirmDialog, EmptyState, ErrorBanner, EventStatusBadge, LoadingPanel, PageHeader, Segmented, SuccessBanner } from '../components/ui'
 import { useI18n, type TextKey } from '../i18n'
-import { openEventErrorText } from '../messages'
+import { deleteEventErrorText, openEventErrorText } from '../messages'
 import { formatDateTime, useFlash } from '../utils'
 
 type StatusFilter = 'all' | ClaimStatus
@@ -40,10 +40,13 @@ export function EventDetailPage() {
   const claims = useEventClaims(eventId ?? null, { pollMs: isOpen ? 5000 : undefined })
   const openEvent = useOpenEvent()
   const closeEvent = useCloseEvent()
+  const deleteEvent = useDeleteEvent()
+  const navigate = useNavigate()
 
   const [filter, setFilter] = useState<StatusFilter>('all')
   const [editOpen, setEditOpen] = useState(false)
   const [closeConfirm, setCloseConfirm] = useState(false)
+  const [deleteConfirm, setDeleteConfirm] = useState(false)
   const [storeTarget, setStoreTarget] = useState<Claim | null>(null)
   const [moveTarget, setMoveTarget] = useState<Claim | null>(null)
   const [collectTarget, setCollectTarget] = useState<Claim | null>(null)
@@ -93,6 +96,11 @@ export function EventDetailPage() {
     )
   }
 
+  // Mirrors the API's rule; on the list page the claim count is unknown, so only drafts are
+  // offered there. `allClaims` is every status of the event.
+  const deletable =
+    event.status === 'draft' || (event.status === 'closed' && claims.isSuccess && allClaims.length === 0)
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -132,6 +140,11 @@ export function EventDetailPage() {
             {event.status !== 'closed' ? (
               <Button variant="outline" onClick={() => setEditOpen(true)}>
                 {t('common.edit')}
+              </Button>
+            ) : null}
+            {deletable ? (
+              <Button variant="ghost" onClick={() => setDeleteConfirm(true)}>
+                {t('events.delete')}
               </Button>
             ) : null}
           </>
@@ -224,6 +237,29 @@ export function EventDetailPage() {
         message={t('confirm.closeMessage')}
         confirmLabel={t('confirm.closeButton')}
         error={closeEvent.isError ? (isApiError(closeEvent.error) ? closeEvent.error.message : t('err.closeEvent')) : null}
+      />
+
+      {/* On success the event no longer exists, so the page leaves its URL. */}
+      <ConfirmDialog
+        open={deleteConfirm}
+        onClose={() => {
+          setDeleteConfirm(false)
+          deleteEvent.reset()
+        }}
+        onConfirm={() =>
+          deleteEvent.mutate(event.id, {
+            onSuccess: () =>
+              navigate('/events', { state: { flash: t('flash.eventDeletedNamed', { name: event.name }) } }),
+          })
+        }
+        busy={deleteEvent.isPending}
+        danger
+        title={t('confirm.deleteEventTitle')}
+        message={t(event.status === 'draft' ? 'confirm.deleteEventDraft' : 'confirm.deleteEventClosed', {
+          name: event.name,
+        })}
+        confirmLabel={t('confirm.deleteButton')}
+        error={deleteEvent.isError ? deleteEventErrorText(deleteEvent.error, t) : null}
       />
     </div>
   )

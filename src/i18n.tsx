@@ -105,6 +105,9 @@ const en = {
   'err.createClaim': 'Could not create the claim.',
   'err.createPositions': 'Could not create the positions.',
   'err.updatePosition': 'Could not update the position.',
+  'err.eventCantDelete': 'This event can’t be deleted — close it first, or return its remaining items.',
+  'err.eventNotFound': 'This event no longer exists.',
+  'err.deleteEvent': 'Could not delete the event.',
 
   // -- Error boundary
   'error.title': 'Something went wrong',
@@ -117,6 +120,7 @@ const en = {
   'flash.eventIsLive': 'Event is live.',
   'flash.eventClosedNamed': '“{name}” closed. Stored claims are now unclaimed.',
   'flash.eventClosed': 'Event closed. Stored claims are now unclaimed and can still be returned at pickup.',
+  'flash.eventDeletedNamed': '“{name}” deleted.',
   'flash.itemsReturned': 'Items returned — {label} is free again.',
   'flash.activated': '{label} activated.',
   'flash.deactivated': '{label} deactivated.',
@@ -129,6 +133,10 @@ const en = {
   'confirm.returnTitle': 'Return the items?',
   'confirm.returnMessage': 'This hands the items at {label} back to the guest and frees the position.',
   'confirm.returnItems': 'Return items',
+  'confirm.deleteEventTitle': 'Delete this event?',
+  'confirm.deleteEventDraft': '“{name}” is deleted for good. It was never opened, so no claims are affected.',
+  'confirm.deleteEventClosed': '“{name}” is deleted for good. It holds no claims, so nothing else is affected.',
+  'confirm.deleteButton': 'Delete event',
 
   // -- Dashboard
   'dash.title': 'Dashboard',
@@ -243,6 +251,7 @@ const en = {
   'events.starts': 'Starts {when}',
   'events.open': 'Open',
   'events.close': 'Close',
+  'events.delete': 'Delete',
 
   // -- Event detail
   'eventDetail.title': 'Event',
@@ -505,6 +514,9 @@ const el: Record<keyof typeof en, string> = {
   'err.createClaim': 'Δεν ήταν δυνατή η δημιουργία του δελτίου.',
   'err.createPositions': 'Δεν ήταν δυνατή η δημιουργία των θέσεων.',
   'err.updatePosition': 'Δεν ήταν δυνατή η ενημέρωση της θέσης.',
+  'err.eventCantDelete': 'Αυτή η εκδήλωση δεν μπορεί να διαγραφεί — κλείσε την πρώτα ή επιστρέψε τα αντικείμενα που απομένουν.',
+  'err.eventNotFound': 'Αυτή η εκδήλωση δεν υπάρχει πια.',
+  'err.deleteEvent': 'Δεν ήταν δυνατή η διαγραφή της εκδήλωσης.',
 
   // -- Error boundary
   'error.title': 'Προέκυψε σφάλμα',
@@ -517,6 +529,7 @@ const el: Record<keyof typeof en, string> = {
   'flash.eventIsLive': 'Η εκδήλωση είναι ζωντανή.',
   'flash.eventClosedNamed': '«{name}» έκλεισε. Τα αποθηκευμένα δελτία είναι τώρα ξεχασμένα.',
   'flash.eventClosed': 'Η εκδήλωση έκλεισε. Τα αποθηκευμένα δελτία είναι τώρα ξεχασμένα και μπορούν ακόμα να επιστραφούν στην παραλαβή.',
+  'flash.eventDeletedNamed': 'Το «{name}» διαγράφηκε.',
   'flash.itemsReturned': 'Τα αντικείμενα επιστράφηκαν — η θέση {label} είναι πάλι ελεύθερη.',
   'flash.activated': 'Η θέση {label} ενεργοποιήθηκε.',
   'flash.deactivated': 'Η θέση {label} απενεργοποιήθηκε.',
@@ -529,6 +542,10 @@ const el: Record<keyof typeof en, string> = {
   'confirm.returnTitle': 'Επιστροφή των αντικειμένων;',
   'confirm.returnMessage': 'Τα αντικείμενα της θέσης {label} επιστρέφονται στον επισκέπτη και η θέση απελευθερώνεται.',
   'confirm.returnItems': 'Επιστροφή αντικειμένων',
+  'confirm.deleteEventTitle': 'Διαγραφή αυτής της εκδήλωσης;',
+  'confirm.deleteEventDraft': 'Το «{name}» διαγράφεται οριστικά. Δεν άνοιξε ποτέ, οπότε δεν επηρεάζονται δελτία.',
+  'confirm.deleteEventClosed': 'Το «{name}» διαγράφεται οριστικά. Δεν έχει δελτία, οπότε τίποτα άλλο δεν επηρεάζεται.',
+  'confirm.deleteButton': 'Διαγραφή εκδήλωσης',
 
   // -- Dashboard
   'dash.title': 'Επισκόπηση',
@@ -642,6 +659,7 @@ const el: Record<keyof typeof en, string> = {
   'events.starts': 'Αρχίζει {when}',
   'events.open': 'Άνοιγμα',
   'events.close': 'Κλείσιμο',
+  'events.delete': 'Διαγραφή',
 
   // -- Event detail
   'eventDetail.title': 'Εκδήλωση',
