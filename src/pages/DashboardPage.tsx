@@ -153,7 +153,7 @@ export function DashboardPage() {
                   {t('nav.pickup')}
                 </Button>
               </Link>
-              <Button size="lg" variant="ghost" onClick={() => setConfirmClose(true)}>
+              <Button size="lg" variant="danger" onClick={() => setConfirmClose(true)}>
                 {t('eventDetail.closeEvent')}
               </Button>
             </div>

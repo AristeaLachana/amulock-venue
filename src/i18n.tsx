@@ -184,7 +184,7 @@ const en = {
   'dropoff.alreadyCollected': 'Already collected at {when}.',
   'dropoff.noClaimTitle': 'No claim behind this code',
   'dropoff.noClaimBody':
-    'The guest creates their claim by scanning your venue QR (Dashboard → Venue QR) with their phone. If they have no signal or working phone, create the claim here at the counter instead.',
+    'The guest creates their claim by scanning your venue QR (Account → Your QR code) with their phone. If they have no signal or working phone, create the claim here at the counter instead.',
   'dropoff.createAtCounter': 'Create claim at counter',
   'dropoff.couldNotRead': 'Could not read the code.',
   'dropoff.entryAria': 'How the guest arrives',
@@ -600,7 +600,7 @@ const el: Record<keyof typeof en, string> = {
   'dropoff.alreadyCollected': 'Έχει ήδη παραληφθεί {when}.',
   'dropoff.noClaimTitle': 'Δεν υπάρχει δελτίο πίσω από αυτόν τον κωδικό',
   'dropoff.noClaimBody':
-    'Ο επισκέπτης δημιουργεί το δελτίο του σκανάροντας το QR του χώρου σου (Επισκόπηση → QR χώρου) με το κινητό του. Αν δεν έχει σήμα ή λειτουργούν κινητό, δημιούργησε το δελτίο εδώ στον πάγκο.',
+    'Ο επισκέπτης δημιουργεί το δελτίο του σκανάροντας το QR του χώρου σου (Λογαριασμός → Ο QR κώδικός σου) με το κινητό του. Αν δεν έχει σήμα ή λειτουργούν κινητό, δημιούργησε το δελτίο εδώ στον πάγκο.',
   'dropoff.createAtCounter': 'Δημιουργία δελτίου στον πάγκο',
   'dropoff.couldNotRead': 'Δεν ήταν δυνατή η ανάγνωση του κωδικού.',
   'dropoff.entryAria': 'Πώς φτάνει ο επισκέπτης',

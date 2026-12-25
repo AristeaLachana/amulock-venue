@@ -113,7 +113,7 @@ function RequireAuth() {
 }
 
 /**
- * Cream page around Clerk's default light sign-in card, branded with the
+ * Dark page around Clerk's default light sign-in card, branded with the
  * Amulock wordmark (the logo carries its own cream background).
  */
 function AuthScreen({ children }: { children: React.ReactNode }) {

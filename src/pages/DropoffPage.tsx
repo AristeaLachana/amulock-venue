@@ -213,7 +213,7 @@ export function DropoffPage() {
                     <Button variant="outline" onClick={() => setMoveOpen(true)}>
                       {t('common.move')}
                     </Button>
-                    <Button variant="secondary" onClick={() => setCollectConfirm(true)}>
+                    <Button onClick={() => setCollectConfirm(true)}>
                       {t('dropoff.returnItemsNow')}
                     </Button>
                   </>
