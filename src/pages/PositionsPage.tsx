@@ -73,7 +73,7 @@ export function PositionsPage() {
         }
       />
 
-      {flash ? <SuccessBanner message={flash} /> : null}
+      {flash ? <SuccessBanner message={flash} onDismiss={() => setFlash(null)} /> : null}
       {positions.isError ? (
         <ErrorBanner message={isApiError(positions.error) ? positions.error.message : t('err.loadPositions')} />
       ) : null}

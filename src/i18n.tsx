@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { setActiveLocale } from './utils'
 
 // ---------------------------------------------------------------- dictionary
@@ -17,6 +17,7 @@ const en = {
   'common.closeDialog': 'Close dialog',
   'common.confirm': 'Confirm',
   'common.cancel': 'Cancel',
+  'common.dismiss': 'Dismiss',
   'common.save': 'Save',
   'common.retry': 'Try again',
   'common.startOver': 'Start over',
@@ -335,6 +336,7 @@ const en = {
   // -- QR scanner / token input
   'qr.hint': 'Hold the guest’s QR code steady inside the frame.',
   'qr.switchCamera': 'Switch camera',
+  'qr.retryCamera': 'Retry camera',
   'qr.cameraDenied': 'Camera access was denied. Allow camera access for this site, or type the code below.',
   'qr.cameraNotFound': 'No camera was found on this device. Type the code below instead.',
   'qr.cameraFailed': 'The camera could not start. Type the code below instead.',
@@ -433,6 +435,7 @@ const el: Record<keyof typeof en, string> = {
   'common.closeDialog': 'Κλείσιμο παραθύρου',
   'common.confirm': 'Επιβεβαίωση',
   'common.cancel': 'Ακύρωση',
+  'common.dismiss': 'Απόκρυψη',
   'common.save': 'Αποθήκευση',
   'common.retry': 'Δοκίμασε ξανά',
   'common.startOver': 'Ξεκίνα από την αρχή',
@@ -748,6 +751,7 @@ const el: Record<keyof typeof en, string> = {
   // -- QR scanner / token input
   'qr.hint': 'Κράτα σταθερό το QR του επισκέπτη μέσα στο πλαίσιο.',
   'qr.switchCamera': 'Αλλαγή κάμερας',
+  'qr.retryCamera': 'Επανάληψη κάμερας',
   'qr.cameraDenied': 'Δεν δόθηκε πρόσβαση στην κάμερα. Επίτρεψε την πρόσβαση για αυτό το site ή πληκτρολόγησε τον κωδικό παρακάτω.',
   'qr.cameraNotFound': 'Δεν βρέθηκε κάμερα σε αυτή τη συσκευή. Πληκτρολόγησε τον κωδικό παρακάτω.',
   'qr.cameraFailed': 'Η κάμερα δεν μπόρεσε να ξεκινήσει. Πληκτρολόγησε τον κωδικό παρακάτω.',
@@ -914,22 +918,43 @@ export function useI18n(): I18nContextValue {
 
 // ---------------------------------------------------------------- toggle
 
-/** EL/EN pill toggle in the guest app's `seg--lang` style (ΕΛ · EN). */
+/** EL/EN pill toggle in the guest app's `seg--lang` style (ΕΛ · EN).
+ *  Same radiogroup semantics as `Segmented` (roving tabindex, arrow keys wrap). */
 export function LangToggle({ onDark = false }: { onDark?: boolean }) {
   const { lang, setLang, t } = useI18n()
   const activeClasses = onDark ? 'bg-gold text-basic' : 'bg-basic text-cream'
   const inactiveClasses = onDark ? 'text-cream/60 hover:text-gold' : 'text-basic/60 hover:text-basic'
+  const options = ['el', 'en'] as const
+  const buttonRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const selected = options.findIndex((option) => option === lang)
+
+  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    let next: number | null = null
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (selected + 1) % options.length
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (selected - 1 + options.length) % options.length
+    else if (event.key === 'Home') next = 0
+    else if (event.key === 'End') next = options.length - 1
+    if (next === null) return
+    event.preventDefault()
+    setLang(options[next]!)
+    buttonRefs.current[next]?.focus()
+  }
+
   return (
     <div
-      role="group"
+      role="radiogroup"
       aria-label={t('shell.language')}
+      onKeyDown={handleKeyDown}
       className={`flex gap-1 rounded-full p-1 ${onDark ? 'bg-surface' : 'bg-basic/10'}`}
     >
-      {(['el', 'en'] as const).map((option) => (
+      {options.map((option, index) => (
         <button
           key={option}
+          ref={(el) => { buttonRefs.current[index] = el }}
           type="button"
-          aria-pressed={lang === option}
+          role="radio"
+          aria-checked={lang === option}
+          tabIndex={lang === option ? 0 : -1}
           onClick={() => setLang(option)}
           className={`rounded-full px-3 py-1 text-xs font-bold uppercase transition ${
             lang === option ? activeClasses : inactiveClasses

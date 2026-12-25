@@ -11,6 +11,8 @@ import {
   useRef,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
+  // Aliased: the Modal below still uses the DOM `KeyboardEvent` type.
+  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   type TextareaHTMLAttributes,
 } from 'react'
@@ -208,15 +210,36 @@ interface SegmentedProps<T extends string> {
   ariaLabel?: string
 }
 
-/** Pill toggle — paper track, ink-stamp active pill (guest's `.seg` shape). */
+/** Pill toggle — paper track, ink-stamp active pill (guest's `.seg` shape).
+ *  ARIA radiogroup with roving tabindex: exactly one option is selected, and
+ *  arrow keys / Home / End move both selection and focus. */
 export function Segmented<T extends string>({ options, value, onChange, ariaLabel }: SegmentedProps<T>) {
+  const buttonRefs = useRef<(HTMLButtonElement | null)[]>([])
+  // `value` is always one of `options` at every call site (controlled), so this never lands on -1.
+  const selected = options.findIndex((option) => option.value === value)
+
+  function handleKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    let next: number | null = null
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (selected + 1) % options.length
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (selected - 1 + options.length) % options.length
+    else if (event.key === 'Home') next = 0
+    else if (event.key === 'End') next = options.length - 1
+    if (next === null) return
+    event.preventDefault()
+    onChange(options[next]!.value)
+    buttonRefs.current[next]?.focus()
+  }
+
   return (
-    <div role="group" aria-label={ariaLabel} className="inline-flex flex-wrap gap-1 rounded-full bg-basic/10 p-1">
-      {options.map((option) => (
+    <div role="radiogroup" aria-label={ariaLabel} onKeyDown={handleKeyDown} className="inline-flex flex-wrap gap-1 rounded-full bg-basic/10 p-1">
+      {options.map((option, index) => (
         <button
           key={option.value}
+          ref={(el) => { buttonRefs.current[index] = el }}
           type="button"
-          aria-pressed={value === option.value}
+          role="radio"
+          aria-checked={value === option.value}
+          tabIndex={value === option.value ? 0 : -1}
           className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
             value === option.value ? 'bg-basic text-cream' : 'text-basic/60 hover:text-basic'
           }`}
@@ -296,11 +319,22 @@ export function ErrorBanner({ message, children }: { message: string; children?:
 }
 
 /** Paper notice — emerald wash, ink text, green check (matches the DropoffPage success panel). */
-export function SuccessBanner({ message }: { message: string }) {
+export function SuccessBanner({ message, onDismiss }: { message: string; onDismiss?: () => void }) {
+  const { t } = useI18n()
   return (
     <div role="status" className="flex items-center gap-3 rounded-2xl border border-emerald-600/30 bg-emerald-400/15 px-4 py-3 text-sm font-medium text-basic">
       <CircleCheck className="size-5 shrink-0 text-emerald-600" />
-      {message}
+      <span className="min-w-0 flex-1">{message}</span>
+      {onDismiss ? (
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label={t('common.dismiss')}
+          className="shrink-0 rounded-lg p-1.5 text-basic/50 transition hover:bg-basic/5 hover:text-basic"
+        >
+          <X className="size-4" />
+        </button>
+      ) : null}
     </div>
   )
 }

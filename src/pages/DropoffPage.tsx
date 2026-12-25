@@ -127,7 +127,7 @@ export function DropoffPage() {
     <div className="space-y-6">
       <PageHeader title={t('dropoff.title')} description={t('dropoff.description')} />
 
-      {flash ? <SuccessBanner message={flash} /> : null}
+      {flash ? <SuccessBanner message={flash} onDismiss={() => setFlash(null)} /> : null}
       {current.isError ? (
         <ErrorBanner message={isApiError(current.error) ? current.error.message : t('err.loadCurrent')} />
       ) : null}

@@ -68,6 +68,8 @@ export function QrScanner({ onCode }: QrScannerProps) {
   const [cameras, setCameras] = useState<CameraInfo[]>([])
   const [cameraIndex, setCameraIndex] = useState(0)
   const [cameraError, setCameraError] = useState<string | null>(null)
+  // Bumped by the retry button: re-runs the camera effect without leaving the tab.
+  const [attempt, setAttempt] = useState(0)
   // The camera effect must not depend on the `cameras` array identity: the list
   // resolves after the camera already started (with the facingMode fallback),
   // and re-running the effect would visibly restart the stream.
@@ -139,7 +141,7 @@ export function QrScanner({ onCode }: QrScannerProps) {
         if (host.parentNode === container) container.removeChild(host)
       }, 300)
     }
-  }, [cameraIndex, elementId])
+  }, [cameraIndex, elementId, attempt])
 
   return (
     <div>
@@ -151,6 +153,13 @@ export function QrScanner({ onCode }: QrScannerProps) {
           <div className="absolute inset-x-0 bottom-0 flex items-start gap-2 bg-basic/90 px-4 py-3 text-xs font-medium text-error backdrop-blur">
             <CameraOff className="mt-0.5 size-4 shrink-0" />
             <span>{cameraError}</span>
+            <button
+              type="button"
+              onClick={() => setAttempt((a) => a + 1)}
+              className="ml-auto shrink-0 rounded-lg px-2.5 py-1.5 font-semibold transition hover:bg-white/10"
+            >
+              {t('qr.retryCamera')}
+            </button>
           </div>
         )}
       </div>

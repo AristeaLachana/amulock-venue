@@ -47,7 +47,7 @@ export function EventsPage() {
         }
       />
 
-      {flash ? <SuccessBanner message={flash} /> : null}
+      {flash ? <SuccessBanner message={flash} onDismiss={() => setFlash(null)} /> : null}
       {openEvent.isError ? <ErrorBanner message={openEventErrorText(openEvent.error, t)} /> : null}
 
       {events.isLoading ? (

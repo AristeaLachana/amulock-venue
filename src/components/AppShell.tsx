@@ -97,14 +97,20 @@ export function AppShell() {
                 {t('shell.statusLoading')}
               </span>
             ) : current.data ? (
-              <span className="flex min-w-0 items-center gap-2 rounded-full bg-gold px-3 py-1.5 text-xs font-bold text-basic">
+              <Link
+                to={`/events/${current.data.id}`}
+                className="flex min-w-0 items-center gap-2 rounded-full bg-gold px-3 py-1.5 text-xs font-bold text-basic transition hover:brightness-[1.04]"
+              >
                 <span className="size-2 shrink-0 animate-pulse rounded-full bg-basic" />
                 <span className="truncate">{t('shell.live', { name: current.data.name })}</span>
-              </span>
+              </Link>
             ) : (
-              <span className="rounded-full bg-basic/10 px-3 py-1.5 text-xs font-bold text-basic/60">
+              <Link
+                to="/events"
+                className="flex min-w-0 items-center rounded-full bg-basic/10 px-3 py-1.5 text-xs font-bold text-basic/60 transition hover:text-basic"
+              >
                 {t('shell.closed')}
-              </span>
+              </Link>
             )}
           </div>
           <div className="flex items-center gap-3">

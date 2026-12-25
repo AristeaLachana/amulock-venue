@@ -124,7 +124,7 @@ export function DashboardPage() {
     <div className="space-y-6">
       <PageHeader title={t('dash.title')} description={t('dash.description')} />
 
-      {flash ? <SuccessBanner message={flash} /> : null}
+      {flash ? <SuccessBanner message={flash} onDismiss={() => setFlash(null)} /> : null}
 
       {/* Live event */}
       {liveEvent ? (

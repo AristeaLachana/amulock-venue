@@ -49,7 +49,7 @@ export function AccountPage() {
     <div className="space-y-6">
       <PageHeader title={t('account.title')} />
 
-      {flash ? <SuccessBanner message={flash} /> : null}
+      {flash ? <SuccessBanner message={flash} onDismiss={() => setFlash(null)} /> : null}
 
       <Card className="p-5 sm:p-6">
         <h3 className="text-base font-bold text-basic">{t('account.yourDetails')}</h3>

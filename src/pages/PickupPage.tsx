@@ -112,7 +112,7 @@ export function PickupPage() {
     <div className="space-y-6">
       <PageHeader title={t('pickup.title')} description={t('pickup.description')} />
 
-      {flash ? <SuccessBanner message={flash} /> : null}
+      {flash ? <SuccessBanner message={flash} onDismiss={() => setFlash(null)} /> : null}
       {current.isError ? (
         <ErrorBanner message={isApiError(current.error) ? current.error.message : t('err.loadCurrent')} />
       ) : null}

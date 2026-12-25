@@ -172,7 +172,7 @@ export function EventDetailPage() {
         }
       />
 
-      {flash ? <SuccessBanner message={flash} /> : null}
+      {flash ? <SuccessBanner message={flash} onDismiss={() => setFlash(null)} /> : null}
       {openEvent.isError ? <ErrorBanner message={openEventErrorText(openEvent.error, t)} /> : null}
       {claimsError ? (
         <ErrorBanner message={isApiError(claimsError) ? claimsError.message : t('err.loadClaims')} />
