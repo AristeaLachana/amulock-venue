@@ -10,6 +10,10 @@ import { useI18n } from '../i18n'
 import { deleteEventErrorText, openEventErrorText } from '../messages'
 import { formatDateTime, useFlash } from '../utils'
 
+// Interim scale guard: the query still fetches every event; only the rendered list is
+// capped — a "Show all" button reveals the rest.
+const RENDER_CAP = 50
+
 export function EventsPage() {
   const events = useEvents()
   const openEvent = useOpenEvent()
@@ -18,10 +22,15 @@ export function EventsPage() {
   const { t } = useI18n()
 
   const [createOpen, setCreateOpen] = useState(false)
+  const [showAll, setShowAll] = useState(false)
   const [editEvent, setEditEvent] = useState<Event | null>(null)
   const [closeTarget, setCloseTarget] = useState<Event | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Event | null>(null)
   const [flash, setFlash] = useFlash()
+
+  const allEvents = events.data ?? []
+  const visibleEvents = showAll ? allEvents : allEvents.slice(0, RENDER_CAP)
+  const hiddenEvents = allEvents.length - visibleEvents.length
 
   // A delete from the detail page lands here with its confirmation in router state. Show it
   // once and drop it from history, so a later Back doesn't replay it.
@@ -54,7 +63,7 @@ export function EventsPage() {
         <LoadingPanel label={t('events.loadingEvents')} />
       ) : events.isError ? (
         <ErrorBanner message={isApiError(events.error) ? events.error.message : t('err.loadEvents')} />
-      ) : (events.data ?? []).length === 0 ? (
+      ) : allEvents.length === 0 ? (
         <EmptyState
           icon={CalendarDays}
           title={t('events.noEventsTitle')}
@@ -68,7 +77,7 @@ export function EventsPage() {
         />
       ) : (
         <Card className="divide-y divide-basic/10">
-          {(events.data ?? []).map((event) => (
+          {visibleEvents.map((event) => (
             <div key={event.id} className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
               <Link to={`/events/${event.id}`} className="group flex min-w-0 flex-1 items-center gap-3">
                 <EventStatusBadge status={event.status} />
@@ -118,6 +127,14 @@ export function EventsPage() {
           ))}
         </Card>
       )}
+
+      {hiddenEvents > 0 ? (
+        <div className="flex justify-center">
+          <Button variant="outline" onClick={() => setShowAll(true)}>
+            {t('common.showAll', { n: allEvents.length })}
+          </Button>
+        </div>
+      ) : null}
 
       {/* One modal serves both create (event=null) and edit (event set). */}
       <EventFormModal

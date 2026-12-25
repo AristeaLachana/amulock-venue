@@ -30,6 +30,11 @@ const filterLabelKeys: Record<StatusFilter, TextKey> = {
   unclaimed: 'badge.statusUnclaimed',
 }
 
+// Interim scale guard: the queries below still fetch every claim (the queue and the
+// filter counts never truncate), but the rendered list shows at most RENDER_CAP rows —
+// a "Show all" button reveals the rest, and switching filters re-caps it.
+const RENDER_CAP = 50
+
 export function EventDetailPage() {
   const { eventId } = useParams<{ eventId: string }>()
   const eventQuery = useEvent(eventId, 15000)
@@ -55,6 +60,7 @@ export function EventDetailPage() {
   const navigate = useNavigate()
 
   const [filter, setFilter] = useState<StatusFilter>('all')
+  const [showAll, setShowAll] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
   const [closeConfirm, setCloseConfirm] = useState(false)
   const [deleteConfirm, setDeleteConfirm] = useState(false)
@@ -81,6 +87,8 @@ export function EventDetailPage() {
       : filter === 'pending'
         ? pendingQueue
         : historyClaims.filter((claim) => claim.status === filter)
+  const visibleClaims = showAll ? shown : shown.slice(0, RENDER_CAP)
+  const hiddenClaims = shown.length - visibleClaims.length
 
   const claimsLoading = queue.isLoading || history.isLoading
   const claimsError = history.isError ? history.error : queue.isError ? queue.error : null
@@ -194,15 +202,25 @@ export function EventDetailPage() {
           <Segmented
             ariaLabel={t('eventDetail.filterAria')}
             value={filter}
-            onChange={setFilter}
+            onChange={(value) => {
+              setFilter(value)
+              setShowAll(false)
+            }}
             options={filterOptions}
           />
         </div>
         <div className="mt-4 space-y-3">
           {claimsLoading ? <LoadingPanel label={t('eventDetail.loadingClaims')} /> : null}
-          {shown.map((claim) => (
+          {visibleClaims.map((claim) => (
             <ClaimCard key={claim.id} claim={claim} actions={actionsFor(claim)} />
           ))}
+          {hiddenClaims > 0 ? (
+            <div className="flex justify-center">
+              <Button variant="outline" onClick={() => setShowAll(true)}>
+                {t('common.showAll', { n: shown.length })}
+              </Button>
+            </div>
+          ) : null}
           {!claimsLoading && shown.length === 0 ? (
             <EmptyState
               icon={Inbox}

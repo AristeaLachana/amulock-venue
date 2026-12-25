@@ -61,7 +61,7 @@ function PositionCell({
       aria-label={t(stateTitleKey, { label: position.label })}
       disabled={disabled}
       onClick={handleClick}
-      className={`flex aspect-square items-center justify-center rounded-lg text-sm font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 disabled:cursor-not-allowed ${className}`}
+      className={`flex aspect-square items-center justify-center overflow-hidden rounded-lg text-[11px] font-bold transition sm:text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 disabled:cursor-not-allowed ${className}`}
     >
       {position.number}
     </button>

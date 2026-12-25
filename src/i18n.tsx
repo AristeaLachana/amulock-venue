@@ -29,6 +29,7 @@ const en = {
   'common.view': 'View',
   'common.store': 'Store',
   'common.anotherCode': 'Try another code',
+  'common.showAll': 'Show all {n}',
 
   // -- Navigation & shell
   'nav.dashboard': 'Dashboard',
@@ -447,6 +448,7 @@ const el: Record<keyof typeof en, string> = {
   'common.view': 'Προβολή',
   'common.store': 'Αποθήκευση',
   'common.anotherCode': 'Δοκίμασε άλλον κωδικό',
+  'common.showAll': 'Εμφάνιση όλων ({n})',
 
   // -- Navigation & shell
   'nav.dashboard': 'Επισκόπηση',
