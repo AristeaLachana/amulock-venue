@@ -177,7 +177,7 @@ export function PickupPage() {
               claim={claim}
               eventLabel={eventLabelFor(claim)}
               footer={
-                <p className="mt-3 text-xs font-semibold text-basic/45">{t('pickup.collectedFooter')}</p>
+                <p className="mt-3 text-xs font-semibold text-basic/60">{t('pickup.collectedFooter')}</p>
               }
             />
           )}
@@ -376,7 +376,7 @@ function SearchClaimsForm({ eventId, busy, onSubmit }: SearchClaimsFormProps) {
               { value: 'all', label: t('pickup.allEvents') },
             ]}
           />
-          <p className="mt-1.5 text-xs text-basic/45">
+          <p className="mt-1.5 text-xs text-basic/60">
             {scope === 'event' ? t('pickup.scopeEventHint') : t('pickup.scopeAllHint')}
           </p>
         </div>

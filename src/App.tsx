@@ -122,7 +122,7 @@ function AuthScreen({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen flex-col items-center justify-center gap-8 bg-basic px-4 py-10">
       <div className="flex flex-col items-center gap-2">
         <img src="/logo-full.png" alt="Amulock" className="h-14 w-auto" />
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-basic/50">{t('shell.console')}</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cream/60">{t('shell.console')}</p>
       </div>
       {children}
     </div>
@@ -134,7 +134,7 @@ function MissingKeyScreen() {
   return (
     <AuthScreen>
       <div className="w-full max-w-md rounded-card border border-gold/18 bg-surface p-8 text-center shadow-card">
-        <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-error/15 text-error">
+        <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-error/15 text-basic">
           <AlertTriangle className="size-7" />
         </div>
         <h1 className="mt-4 text-lg font-bold text-cream">Clerk key missing</h1>
@@ -144,7 +144,7 @@ function MissingKeyScreen() {
         <p className="mt-2 rounded-control bg-basic px-3 py-2 font-mono text-xs text-cream/80">
           VITE_CLERK_PUBLISHABLE_KEY=pk_…
         </p>
-        <p className="mt-3 text-xs text-cream/40">
+        <p className="mt-3 text-xs text-cream/60">
           The dev server restarts automatically. Full setup guide in <code>README.md</code>.
         </p>
       </div>

@@ -34,23 +34,23 @@ export function ClaimCard({ claim, actions, eventLabel, footer }: ClaimCardProps
         {claim.contactHint ? (
           <p className="flex items-center gap-2">
             {claim.contactType === 'phone' ? (
-              <Phone className="size-4 shrink-0 text-basic/40" />
+              <Phone className="size-4 shrink-0 text-basic/50" />
             ) : (
-              <Mail className="size-4 shrink-0 text-basic/40" />
+              <Mail className="size-4 shrink-0 text-basic/50" />
             )}
             <span className="font-medium">{claim.contactHint}</span>
           </p>
         ) : null}
         {claim.note ? (
           <p className="flex items-start gap-2">
-            <StickyNote className="mt-0.5 size-4 shrink-0 text-basic/40" />
+            <StickyNote className="mt-0.5 size-4 shrink-0 text-basic/50" />
             <span className="italic">{claim.note}</span>
           </p>
         ) : null}
-        {eventLabel ? <p className="text-xs font-semibold text-basic/50">{eventLabel}</p> : null}
+        {eventLabel ? <p className="text-xs font-semibold text-basic/60">{eventLabel}</p> : null}
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-basic/50">
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-basic/60">
         <span>{t('claim.created', { when: formatDateTime(claim.createdAt) })}</span>
         {claim.storedAt ? <span>{t('claim.stored', { when: formatDateTime(claim.storedAt) })}</span> : null}
         {claim.collectedAt ? <span>{t('claim.collected', { when: formatDateTime(claim.collectedAt) })}</span> : null}

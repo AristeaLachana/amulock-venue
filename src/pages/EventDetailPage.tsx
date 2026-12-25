@@ -185,7 +185,7 @@ export function EventDetailPage() {
             <EventStatusBadge status={event.status} />
             <h2 className="text-lg font-bold text-basic">{t('eventDetail.claims')}</h2>
           </div>
-          <p className="text-xs font-medium text-basic/40">
+          <p className="text-xs font-medium text-basic/60">
             {t(filter === 'pending' ? 'eventDetail.oldestFirst' : 'eventDetail.newestFirst')}
             {isOpen ? ` · ${t('eventDetail.refreshes')}` : ''}
           </p>

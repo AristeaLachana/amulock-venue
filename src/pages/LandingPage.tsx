@@ -238,7 +238,7 @@ function LandingFooter() {
           <img src="/logo-mark.png" alt="" className="h-7 w-auto" />
           <span className="text-base font-extrabold tracking-wide text-gold">Amulock</span>
         </div>
-        <p className="text-sm text-cream/50">{t('landing.footerTagline')}</p>
+        <p className="text-sm text-cream/60">{t('landing.footerTagline')}</p>
         <Link
           to="/sign-in"
           className="text-sm font-semibold text-cream/70 transition hover:text-gold"
@@ -246,7 +246,7 @@ function LandingFooter() {
           {t('landing.heroSecondary')}
         </Link>
       </div>
-      <p className="mt-6 text-center text-xs text-cream/30">
+      <p className="mt-6 text-center text-xs text-cream/60">
         {t('landing.footerCopyright', { year: new Date().getFullYear() })}
       </p>
     </footer>

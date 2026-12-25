@@ -155,7 +155,7 @@ export function QrScanner({ onCode }: QrScannerProps) {
         )}
       </div>
       <div className="mt-3 flex items-center justify-between gap-3">
-        <p className="text-xs font-medium text-basic/50">{t('qr.hint')}</p>
+        <p className="text-xs font-medium text-basic/60">{t('qr.hint')}</p>
         {cameras.length > 1 && (
           <button
             type="button"

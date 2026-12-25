@@ -99,7 +99,7 @@ export function PositionsPage() {
             occupiedBy={openEvent ? occupiedBy : undefined}
             onOpenPosition={(position) => setSelectedId(position.id)}
           />
-          <p className="mt-4 text-xs leading-relaxed text-basic/45">
+          <p className="mt-4 text-xs leading-relaxed text-basic/60">
             {openEvent
               ? t('positions.occupancyLive', { name: openEvent.name })
               : t('positions.occupancyClosed')}
@@ -303,7 +303,7 @@ function AddPositionsModal({ open, onClose, busy, error, onSubmit }: AddPosition
             {formError}
           </span>
         ) : null}
-        <p className="text-xs text-basic/45">{t('positions.rangeHint')}</p>
+        <p className="text-xs text-basic/60">{t('positions.rangeHint')}</p>
         {error ? <ErrorBanner message={error} /> : null}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={onClose}>

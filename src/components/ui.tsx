@@ -162,7 +162,7 @@ export function Modal({ open, onClose, title, children, wide = false }: ModalPro
 
 // Paper input: translucent white fill, ink hairline, gold focus ring.
 export const inputClassName =
-  'w-full rounded-control border-[1.5px] border-basic/20 bg-white/50 px-3.5 py-2.5 text-sm text-basic transition placeholder:text-basic/40 focus:border-gold focus:outline-none focus:ring-4 focus:ring-gold/18 disabled:opacity-60'
+  'w-full rounded-control border-[1.5px] border-basic/20 bg-white/50 px-3.5 py-2.5 text-sm text-basic transition placeholder:text-basic/50 focus:border-gold focus:outline-none focus:ring-4 focus:ring-gold/18 disabled:opacity-60'
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   const { className = '', ...rest } = props
@@ -186,7 +186,7 @@ export function Field({ label, hint, error, children }: FieldProps) {
     <label className="block">
       <span className="mb-1.5 block text-sm font-semibold text-basic/85">{label}</span>
       {children}
-      {hint && !error ? <span className="mt-1 block text-xs text-basic/50">{hint}</span> : null}
+      {hint && !error ? <span className="mt-1 block text-xs text-basic/60">{hint}</span> : null}
       {error ? (
         <span className="mt-1 inline-flex rounded-md bg-error/15 px-2 py-0.5 text-xs font-bold text-basic">
           {error}
@@ -398,8 +398,10 @@ export function ConfirmDialog({
   error,
 }: ConfirmDialogProps) {
   const { t } = useI18n()
+  // Busy-safe close: backdrop, Escape and the X all funnel through onClose — gate them
+  // so a mid-mutation dismiss can't hide the outcome rendered inside this dialog.
   return (
-    <Modal open={open} onClose={onClose} title={title}>
+    <Modal open={open} onClose={() => { if (!busy) onClose() }} title={title}>
       <p className="text-sm leading-relaxed text-basic/70">{message}</p>
       {error ? (
         <div className="mt-3">

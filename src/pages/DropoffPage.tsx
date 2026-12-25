@@ -234,7 +234,7 @@ export function DropoffPage() {
             <ClaimCard
               claim={claim}
               footer={
-                <p className="mt-3 text-xs font-semibold text-basic/45">
+                <p className="mt-3 text-xs font-semibold text-basic/60">
                   {t('dropoff.alreadyCollected', { when: formatDateTime(claim.collectedAt) })}
                 </p>
               }
@@ -437,7 +437,7 @@ function ManualClaimForm({ positions, occupiedBy, freeCount, busy, error, onSubm
             { value: 'pending', label: t('dropoff.leavePending') },
           ]}
         />
-        <p className="mt-1.5 text-xs text-basic/45">
+        <p className="mt-1.5 text-xs text-basic/60">
           {storeNow ? t('dropoff.storeNowHint') : t('dropoff.leavePendingHint')}
         </p>
       </div>

@@ -270,7 +270,7 @@ export function VenueQr({ venue }: VenueQrProps) {
               setNameDraft(venue.name)
               setEditing(true)
             }}
-            className="absolute right-2.5 top-2.5 rounded-lg p-1.5 text-basic/40 transition hover:bg-basic/5 hover:text-basic"
+            className="absolute right-2.5 top-2.5 rounded-lg p-1.5 text-basic/50 transition hover:bg-basic/5 hover:text-basic"
             aria-label={t('dash.rename')}
             title={t('dash.rename')}
           >
@@ -325,7 +325,7 @@ export function VenueQr({ venue }: VenueQrProps) {
         <button
           type="button"
           onClick={handleCopy}
-          className="rounded-md p-1.5 text-cream/40 transition hover:bg-white/10 hover:text-cream"
+          className="rounded-md p-1.5 text-cream/60 transition hover:bg-white/10 hover:text-cream"
           aria-label={t('venueQr.copyToken')}
         >
           {copied ? <Check className="size-4 text-emerald-400" /> : <Copy className="size-4" />}

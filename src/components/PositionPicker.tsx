@@ -31,7 +31,7 @@ export function PositionPicker({ positions, occupiedBy, selectedId, onSelect }: 
               ? t('picker.nextFree', { label: nextFree.label })
               : t('picker.noFree')}
         </p>
-        <span className="text-xs font-semibold text-basic/45">
+        <span className="text-xs font-semibold text-basic/60">
           {t('picker.freeCount', { count: freePositions.length })}
         </span>
       </div>
@@ -42,7 +42,7 @@ export function PositionPicker({ positions, occupiedBy, selectedId, onSelect }: 
         onlyFreeSelectable
         onSelect={(position) => onSelect(position.id === selectedId ? null : position.id)}
       />
-      <p className="mt-2 text-xs text-basic/45">{t('picker.tapHint')}</p>
+      <p className="mt-2 text-xs text-basic/60">{t('picker.tapHint')}</p>
     </div>
   )
 }

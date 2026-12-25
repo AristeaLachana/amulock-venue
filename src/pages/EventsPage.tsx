@@ -74,7 +74,7 @@ export function EventsPage() {
                 <EventStatusBadge status={event.status} />
                 <div className="min-w-0">
                   <p className="truncate text-sm font-bold text-basic/90 group-hover:underline group-hover:decoration-gold">{event.name}</p>
-                  <p className="text-xs text-basic/45">{t('events.starts', { when: formatDateTime(event.startsAt) })}</p>
+                  <p className="text-xs text-basic/60">{t('events.starts', { when: formatDateTime(event.startsAt) })}</p>
                 </div>
               </Link>
               <div className="flex flex-wrap gap-2">

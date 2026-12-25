@@ -108,7 +108,7 @@ export function AccountPage() {
         ) : (
           <div className="mt-4 flex items-center gap-4">
             <span className="size-12 shrink-0 animate-pulse rounded-full bg-basic/10" />
-            <p className="text-sm text-basic/50">…</p>
+            <p className="text-sm text-basic/60">…</p>
           </div>
         )}
         {venue.isError ? (

@@ -32,7 +32,7 @@ function StatTile({ label, value, tone }: { label: string; value: number; tone: 
       className={`rounded-2xl border border-basic/12 border-t-[3px] bg-white/60 px-4 py-3.5 ${statToneClasses[tone]}`}
     >
       <p className="text-2xl font-extrabold tabular-nums text-basic">{value}</p>
-      <p className="mt-0.5 text-xs font-bold uppercase tracking-wide text-basic/45">{label}</p>
+      <p className="mt-0.5 text-xs font-bold uppercase tracking-wide text-basic/60">{label}</p>
     </div>
   )
 }
@@ -202,7 +202,7 @@ export function DashboardPage() {
             </div>
           </div>
           {recentEvents.length > 0 && draftEvents.length === 0 ? (
-            <p className="mt-3 text-xs text-basic/40">{t('dash.noDrafts')}</p>
+            <p className="mt-3 text-xs text-basic/60">{t('dash.noDrafts')}</p>
           ) : null}
           {openEvent.isError ? (
             <div className="mt-4">
@@ -257,10 +257,10 @@ export function DashboardPage() {
                 <EventStatusBadge status={event.status} />
                 <span className="truncate text-sm font-semibold text-basic/90">{event.name}</span>
               </div>
-              <span className="shrink-0 text-xs text-basic/45">{formatDateTime(event.startsAt)}</span>
+              <span className="shrink-0 text-xs text-basic/60">{formatDateTime(event.startsAt)}</span>
             </Link>
           ))}
-          {recentEvents.length === 0 ? <p className="py-3 text-sm text-basic/45">{t('dash.noEvents')}</p> : null}
+          {recentEvents.length === 0 ? <p className="py-3 text-sm text-basic/60">{t('dash.noEvents')}</p> : null}
         </div>
       </Card>
 

@@ -19,7 +19,7 @@ type CellState = 'inactive' | 'free' | 'occupied'
 const cellStateClasses: Record<CellState, string> = {
   // Light board: blank paper tile = inactive, dashed vacancy = free, gold tag = occupied.
   inactive: 'border border-basic/12 bg-white/60 text-basic/30',
-  free: 'border border-dashed border-basic/20 text-basic/40 hover:border-gold hover:text-basic',
+  free: 'border border-dashed border-basic/20 text-basic/60 hover:border-gold hover:text-basic',
   occupied: 'border border-gold/50 bg-gold/20 text-basic hover:bg-gold/30',
 }
 
@@ -89,7 +89,7 @@ export function PositionGrid({
   }, [positions])
 
   if (positions.length === 0) {
-    return <p className="text-sm text-basic/50">{t('grid.noPositions')}</p>
+    return <p className="text-sm text-basic/60">{t('grid.noPositions')}</p>
   }
 
   return (
@@ -99,11 +99,11 @@ export function PositionGrid({
         return (
           <div key={zone || '__none'}>
             <div className="mb-2 flex items-baseline justify-between gap-2">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-basic/50">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-basic/60">
                 {zone === '' ? t('grid.positionsLabel') : t('grid.zone', { zone })}
               </h4>
               {occupiedBy ? (
-                <span className="text-xs font-semibold text-basic/45">
+                <span className="text-xs font-semibold text-basic/60">
                   {t('grid.freeFraction', { free: freeCount, total: zonePositions.length })}
                 </span>
               ) : null}

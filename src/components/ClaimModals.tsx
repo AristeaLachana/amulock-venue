@@ -95,6 +95,8 @@ export function StoreClaimModal({ claim, open, onClose, onSuccess }: ClaimAction
   if (!claim) return null
 
   function handleClose() {
+    // No closing mid-mutation — the error/success feedback renders inside this dialog.
+    if (store.isPending) return
     store.reset()
     onClose()
   }
@@ -156,6 +158,8 @@ export function MoveClaimModal({ claim, open, onClose, onSuccess }: ClaimActionM
   const hasFreePosition = selectedId !== null || nextFree !== null
 
   function handleClose() {
+    // No closing mid-mutation — the error/success feedback renders inside this dialog.
+    if (move.isPending) return
     move.reset()
     onClose()
   }

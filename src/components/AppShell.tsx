@@ -32,7 +32,7 @@ export function AppShell() {
           <img src="/logo-mark.png" alt="" className="h-10 w-auto" />
           <div className="min-w-0">
             <p className="text-base font-extrabold leading-tight tracking-wide text-gold">Amulock</p>
-            <p className="text-xs font-medium text-cream/50">{t('shell.console')}</p>
+            <p className="text-xs font-medium text-cream/60">{t('shell.console')}</p>
           </div>
         </div>
         <div className="px-5 pb-4">
@@ -93,7 +93,7 @@ export function AppShell() {
           <div className="flex min-w-0 items-center gap-2.5">
             <img src="/logo-mark.png" alt="" className="h-7 w-auto md:hidden" />
             {current.isLoading ? (
-              <span className="rounded-full bg-basic/10 px-3 py-1.5 text-xs font-bold text-basic/45">
+              <span className="rounded-full bg-basic/10 px-3 py-1.5 text-xs font-bold text-basic/60">
                 {t('shell.statusLoading')}
               </span>
             ) : current.data ? (
@@ -149,7 +149,7 @@ export function AppShell() {
             end={item.end}
             className={({ isActive }) =>
               `flex flex-col items-center gap-1 border-t-2 py-2.5 text-[11px] font-semibold ${
-                isActive ? 'border-gold text-basic' : 'border-transparent text-basic/50'
+                isActive ? 'border-gold text-basic' : 'border-transparent text-basic/60'
               }`
             }
           >
