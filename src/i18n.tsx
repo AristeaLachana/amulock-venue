@@ -147,9 +147,7 @@ const en = {
   'dash.closedBody': 'Open an event to start accepting items at drop-off.',
   'dash.openName': 'Open “{name}”',
   'dash.noDrafts': 'No draft events — create a new one on the Events page.',
-  'dash.venue': 'Venue',
   'dash.rename': 'Rename',
-  'dash.venueQr': 'Venue QR',
   'dash.nameYourVenue': 'Name your venue — it’s shown to guests on their claim screen.',
   'dash.setupTitle': 'Set up your venue',
   'dash.step1Label': 'Positions created',
@@ -162,6 +160,12 @@ const en = {
   'dash.viewAll': 'View all →',
   'dash.noEvents': 'No events yet.',
   'dash.freePositions': 'Free positions',
+
+  // -- Account
+  'account.title': 'Manage account',
+  'account.yourDetails': 'Your details',
+  'account.signOut': 'Sign out',
+  'account.noEmail': 'No email on file',
 
   // -- Drop-off
   'dropoff.title': 'Drop-off',
@@ -261,6 +265,7 @@ const en = {
   'eventDetail.closeEvent': 'Close event',
   'eventDetail.claims': 'Claims',
   'eventDetail.oldestFirst': 'Oldest first',
+  'eventDetail.newestFirst': 'Newest first',
   'eventDetail.refreshes': 'refreshes every few seconds',
   'eventDetail.filterAria': 'Filter claims by status',
   'eventDetail.noClaimsTitle': 'No claims yet',
@@ -338,12 +343,14 @@ const en = {
   'token.invalid': 'That does not look like an Amulock code. Codes start with c_ or v_ and are 24 characters long.',
   'token.lookUp': 'Look up',
 
-  // -- Venue QR modal
-  'venueQr.title': 'Venue QR code',
+  // -- Venue QR card
+  'venueQr.title': 'Your QR code',
   'venueQr.description':
     'Guests scan this QR with their phone to open Amulock and create their claim before drop-off. Print it and keep it visible at the entrance.',
   'venueQr.copyToken': 'Copy venue token',
   'venueQr.download': 'Download PNG',
+  'venueQr.scanTitle': 'Scan with your phone',
+  'venueQr.scanBody': 'Get your cloakroom ticket — no app needed.',
 
   // -- Event form modal
   'eventForm.editTitle': 'Edit event',
@@ -556,9 +563,7 @@ const el: Record<keyof typeof en, string> = {
   'dash.closedBody': 'Άνοιξε μια εκδήλωση για να αρχίσεις να δέχεσαι αντικείμενα στην κατάθεση.',
   'dash.openName': 'Άνοιξε «{name}»',
   'dash.noDrafts': 'Δεν υπάρχουν πρόχειρες εκδηλώσεις — δημιούργησε νέα στη σελίδα Εκδηλώσεις.',
-  'dash.venue': 'Χώρος',
   'dash.rename': 'Μετονομασία',
-  'dash.venueQr': 'QR χώρου',
   'dash.nameYourVenue': 'Δώσε όνομα στον χώρο σου — το βλέπουν οι επισκέπτες στην οθόνη του δελτίου τους.',
   'dash.setupTitle': 'Ρύθμισε τον χώρο σου',
   'dash.step1Label': 'Δημιουργήθηκαν θέσεις',
@@ -571,6 +576,12 @@ const el: Record<keyof typeof en, string> = {
   'dash.viewAll': 'Δες όλες →',
   'dash.noEvents': 'Δεν υπάρχουν εκδηλώσεις ακόμα.',
   'dash.freePositions': 'Ελεύθερες θέσεις',
+
+  // -- Account
+  'account.title': 'Διαχείριση λογαριασμού',
+  'account.yourDetails': 'Τα στοιχεία σου',
+  'account.signOut': 'Αποσύνδεση',
+  'account.noEmail': 'Χωρίς email',
 
   // -- Drop-off
   'dropoff.title': 'Κατάθεση',
@@ -669,6 +680,7 @@ const el: Record<keyof typeof en, string> = {
   'eventDetail.closeEvent': 'Κλείσιμο εκδήλωσης',
   'eventDetail.claims': 'Δελτία',
   'eventDetail.oldestFirst': 'Παλαιότερα πρώτα',
+  'eventDetail.newestFirst': 'Νεότερα πρώτα',
   'eventDetail.refreshes': 'ανανεώνεται κάθε λίγα δευτερόλεπτα',
   'eventDetail.filterAria': 'Φιλτράρισμα δελτίων κατά κατάσταση',
   'eventDetail.noClaimsTitle': 'Δεν υπάρχουν δελτία ακόμα',
@@ -744,12 +756,14 @@ const el: Record<keyof typeof en, string> = {
   'token.invalid': 'Αυτό δεν μοιάζει με κωδικό Amulock. Οι κωδικοί ξεκινούν με c_ ή v_ και έχουν 24 χαρακτήρες.',
   'token.lookUp': 'Αναζήτηση',
 
-  // -- Venue QR modal
-  'venueQr.title': 'QR κώδικας χώρου',
+  // -- Venue QR card
+  'venueQr.title': 'Ο QR κώδικός σου',
   'venueQr.description':
     'Οι επισκέπτες σκανάρουν αυτό το QR με το κινητό τους για να ανοίξουν το Amulock και να δημιουργήσουν το δελτίο τους πριν την κατάθεση. Τύπωσέ το και κράτα το ορατό στην είσοδο.',
   'venueQr.copyToken': 'Αντιγραφή token χώρου',
   'venueQr.download': 'Λήψη PNG',
+  'venueQr.scanTitle': 'Σκάναρε με το κινητό σου',
+  'venueQr.scanBody': 'Πάρε το δελτίο της γκαρνταρόμπας σου — χωρίς εφαρμογή.',
 
   // -- Event form modal
   'eventForm.editTitle': 'Επεξεργασία εκδήλωσης',

@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo } from 'react'
-import { api } from './amulock'
+import { api, fetchAllPages, FETCH_ALL_PAGE_SIZE } from './amulock'
 import { isApiError } from './client'
-import type { Claim, ClaimStatus, CreateEventInput, CreatePositionsInput, CreateStaffClaimInput, UpdateEventInput } from './types'
+import type { Claim, ClaimListParams, CreateEventInput, CreatePositionsInput, CreateStaffClaimInput, UpdateEventInput } from './types'
 
 export function useVenue() {
   return useQuery({
@@ -20,7 +20,11 @@ export function useVenue() {
 }
 
 export function useEvents() {
-  return useQuery({ queryKey: ['events'], queryFn: () => api.listEvents() })
+  return useQuery({
+    queryKey: ['events'],
+    // Every event, not just the first page — pickup resolves labels for claims of any event.
+    queryFn: () => fetchAllPages((page) => api.listEvents({ page, pageSize: FETCH_ALL_PAGE_SIZE })),
+  })
 }
 
 export function useEvent(eventId: string | undefined, pollMs?: number) {
@@ -52,11 +56,31 @@ export function usePositions(pollMs?: number) {
   return useQuery({ queryKey: ['positions'], queryFn: () => api.listPositions(), refetchInterval: pollMs })
 }
 
-export function useEventClaims(eventId: string | null | undefined, opts?: { status?: ClaimStatus; pollMs?: number }) {
+/** One page of claims — see {@link useAllClaims} for the complete set. */
+export function useClaims(params: ClaimListParams, pollMs?: number) {
   return useQuery({
-    queryKey: ['eventClaims', eventId, opts?.status ?? null],
-    queryFn: () => api.listEventClaims(eventId as string, opts?.status),
-    enabled: Boolean(eventId),
+    queryKey: ['claims', params],
+    queryFn: () => api.listClaims(params),
+    refetchInterval: pollMs,
+  })
+}
+
+/** Filter and order of a claims list, without the paging fields. */
+type ClaimListFilter = Omit<ClaimListParams, 'page' | 'pageSize'>
+
+/**
+ * Every claim matching the filter, fetching all pages. The API returns a plain array
+ * with no total, so a short page is the only "last page" signal — a single page would
+ * silently truncate occupancy, queues and counts.
+ */
+export function useAllClaims(filter: ClaimListFilter, opts?: { pollMs?: number; enabled?: boolean }) {
+  // Keyed like a page-1 query of the full page size so it lives in the same ['claims']
+  // family and is invalidated/removed together with the rest.
+  const params: ClaimListParams = { ...filter, page: 1, pageSize: FETCH_ALL_PAGE_SIZE }
+  return useQuery({
+    queryKey: ['claims', params],
+    queryFn: () => fetchAllPages((page) => api.listClaims({ ...params, page })),
+    enabled: opts?.enabled ?? true,
     refetchInterval: opts?.pollMs,
   })
 }
@@ -73,7 +97,12 @@ export function buildOccupancyMap(claims: Claim[] | undefined): Map<string, Clai
 /** Positions + live occupancy of an event, for the counter screens. */
 export function useOccupancy(eventId: string | null | undefined, pollMs = 5000) {
   const positions = usePositions(pollMs)
-  const claims = useEventClaims(eventId, { pollMs })
+  // Every stored claim of the event, all pages: a truncated page would make occupied
+  // positions look free.
+  const claims = useAllClaims(
+    { eventId: eventId ?? undefined, status: 'stored', sortBy: 'createdAt', sortOrder: 'asc' },
+    { enabled: Boolean(eventId), pollMs },
+  )
   const occupiedBy = useMemo(() => buildOccupancyMap(claims.data), [claims.data])
   const freePositions = useMemo(
     () => (positions.data ?? []).filter((position) => position.isActive && !occupiedBy.has(position.id)),
@@ -91,7 +120,7 @@ function useInvalidations() {
       queryClient.invalidateQueries({ queryKey: ['event'] })
       queryClient.invalidateQueries({ queryKey: ['currentEvent'] })
     },
-    invalidateClaims: () => queryClient.invalidateQueries({ queryKey: ['eventClaims'] }),
+    invalidateClaims: () => queryClient.invalidateQueries({ queryKey: ['claims'] }),
     invalidatePositions: () => queryClient.invalidateQueries({ queryKey: ['positions'] }),
   }
 }
@@ -139,7 +168,13 @@ export function useDeleteEvent() {
       // Gone for good: drop its cached detail and claims instead of refetching a 404
       // when the browser's Back button lands on the dead URL.
       queryClient.removeQueries({ queryKey: ['event', eventId] })
-      queryClient.removeQueries({ queryKey: ['eventClaims', eventId] })
+      // Claims queries key on a params object, so match the event inside it.
+      queryClient.removeQueries({
+        predicate: (query) => {
+          const [scope, params] = query.queryKey as [string, ClaimListParams | undefined]
+          return scope === 'claims' && params?.eventId === eventId
+        },
+      })
       invalidateEvents()
     },
   })

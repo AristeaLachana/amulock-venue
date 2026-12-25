@@ -1,18 +1,17 @@
-import { CalendarDays, Check, PackageCheck, PackagePlus, Pencil, QrCode } from 'lucide-react'
-import { useMemo, useState, type FormEvent } from 'react'
+import { CalendarDays, Check, PackageCheck, PackagePlus } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { isApiError } from '../api/client'
 import {
+  useAllClaims,
   useCloseEvent,
   useCurrentEvent,
   useEvents,
   useOccupancy,
   useOpenEvent,
-  useUpdateVenueName,
   useVenue,
 } from '../api/queries'
-import { VenueQrModal } from '../components/VenueQrModal'
-import { Button, Card, ConfirmDialog, ErrorBanner, EventStatusBadge, Input, LoadingPanel, PageHeader, SuccessBanner } from '../components/ui'
+import { Button, Card, ConfirmDialog, ErrorBanner, EventStatusBadge, LoadingPanel, PageHeader, SuccessBanner } from '../components/ui'
 import { useI18n } from '../i18n'
 import { openEventErrorText } from '../messages'
 import { formatDateTime, useFlash } from '../utils'
@@ -38,26 +37,33 @@ function StatTile({ label, value, tone }: { label: string; value: number; tone: 
   )
 }
 
-/** The backend's placeholder name until the venue is first renamed. */
-const DEFAULT_VENUE_NAME = 'New venue'
+/** Display text for the first failed query in the list, or null when all are healthy. */
+function firstQueryError(sources: { error: unknown; isError: boolean; fallback: string }[]): string | null {
+  for (const source of sources) {
+    if (source.isError) return isApiError(source.error) ? source.error.message : source.fallback
+  }
+  return null
+}
 
 export function DashboardPage() {
   const venue = useVenue()
   const events = useEvents()
   const current = useCurrentEvent(10000)
-  const { positions, claims, freePositions } = useOccupancy(current.data?.id ?? null, 8000)
+  const liveEvent = current.data ?? null
+  // useOccupancy only fetches stored claims (enough for the free count), so the status
+  // tiles get their own all-status claims query.
+  const { positions, claims: storedClaims, freePositions } = useOccupancy(liveEvent?.id ?? null, 8000)
+  const claims = useAllClaims(
+    { eventId: liveEvent?.id, sortBy: 'createdAt', sortOrder: 'desc' },
+    { enabled: Boolean(liveEvent), pollMs: 8000 },
+  )
   const closeEvent = useCloseEvent()
   const openEvent = useOpenEvent()
-  const updateVenueName = useUpdateVenueName()
   const { t } = useI18n()
 
-  const [qrOpen, setQrOpen] = useState(false)
   const [confirmClose, setConfirmClose] = useState(false)
-  const [editingName, setEditingName] = useState(false)
-  const [nameDraft, setNameDraft] = useState('')
   const [flash, setFlash] = useFlash()
 
-  const liveEvent = current.data ?? null
   const recentEvents = events.data ?? []
 
   const claimCounts = useMemo(() => {
@@ -67,6 +73,16 @@ export function DashboardPage() {
     }
     return counts
   }, [claims.data])
+
+  // Live stats — only shown when the counts and occupancy queries are healthy and
+  // settled: while loading they would read 0, and on a claims failure the free
+  // count would be wrong, not just stale.
+  const statsLoading = claims.isLoading || storedClaims.isLoading || positions.isLoading
+  const statsError = firstQueryError([
+    { error: claims.error, isError: claims.isError, fallback: t('err.loadClaims') },
+    { error: storedClaims.error, isError: storedClaims.isError, fallback: t('err.loadClaims') },
+    { error: positions.error, isError: positions.isError, fallback: t('err.loadPositions') },
+  ])
 
   const setupSteps = [
     {
@@ -102,21 +118,6 @@ export function DashboardPage() {
         <ErrorBanner message={isApiError(error) ? error.message : t('err.reachApi')} />
       </div>
     )
-  }
-
-  function handleNameSave(event: FormEvent) {
-    event.preventDefault()
-    const name = nameDraft.trim()
-    if (!name || name === venue.data?.name) {
-      setEditingName(false)
-      return
-    }
-    updateVenueName.mutate(name, {
-      onSuccess: () => {
-        setEditingName(false)
-        setFlash(t('flash.venueRenamed'))
-      },
-    })
   }
 
   return (
@@ -157,24 +158,11 @@ export function DashboardPage() {
               </Button>
             </div>
           </div>
-          {/* Live stats — only shown when the occupancy queries are healthy and
-              settled: while loading they would read 0, and on a claims failure
-              the free count would be wrong, not just stale. */}
-          {claims.isError || positions.isError ? (
+          {statsError ? (
             <div className="mt-6">
-              <ErrorBanner
-                message={
-                  claims.isError
-                    ? isApiError(claims.error)
-                      ? claims.error.message
-                      : t('err.loadClaims')
-                    : isApiError(positions.error)
-                      ? positions.error.message
-                      : t('err.loadPositions')
-                }
-              />
+              <ErrorBanner message={statsError} />
             </div>
-          ) : claims.isLoading || positions.isLoading ? null : (
+          ) : statsLoading ? null : (
             <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               <StatTile label={t('badge.statusStored')} value={claimCounts.stored} tone="gold" />
               <StatTile label={t('badge.statusPending')} value={claimCounts.pending} tone="amber" />
@@ -223,66 +211,6 @@ export function DashboardPage() {
           ) : null}
         </Card>
       )}
-
-      {/* Venue card */}
-      {venue.data ? (
-        <Card className="p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="min-w-0">
-              <p className="text-xs font-bold uppercase tracking-wider text-basic/45">{t('dash.venue')}</p>
-              {editingName ? (
-                <form onSubmit={handleNameSave} className="mt-2 flex flex-wrap gap-2">
-                  <Input
-                    value={nameDraft}
-                    onChange={(e) => setNameDraft(e.target.value)}
-                    maxLength={120}
-                    autoFocus
-                    className="max-w-xs"
-                  />
-                  <Button type="submit" size="sm" loading={updateVenueName.isPending}>
-                    {t('common.save')}
-                  </Button>
-                  <Button type="button" size="sm" variant="ghost" onClick={() => setEditingName(false)}>
-                    {t('common.cancel')}
-                  </Button>
-                </form>
-              ) : (
-                <>
-                  <h2 className="mt-1 truncate text-xl font-bold text-basic">{venue.data.name}</h2>
-                  {venue.data.name === DEFAULT_VENUE_NAME ? (
-                    <p className="mt-1 text-xs font-semibold text-amber-600">{t('dash.nameYourVenue')}</p>
-                  ) : null}
-                </>
-              )}
-            </div>
-            <div className="flex gap-2">
-              {!editingName ? (
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setNameDraft(venue.data?.name ?? '')
-                    setEditingName(true)
-                  }}
-                >
-                  <Pencil className="size-4" />
-                  {t('dash.rename')}
-                </Button>
-              ) : null}
-              <Button variant="secondary" onClick={() => setQrOpen(true)}>
-                <QrCode className="size-4" />
-                {t('dash.venueQr')}
-              </Button>
-            </div>
-          </div>
-          {updateVenueName.isError ? (
-            <div className="mt-3">
-              <ErrorBanner
-                message={isApiError(updateVenueName.error) ? updateVenueName.error.message : t('err.renameVenue')}
-              />
-            </div>
-          ) : null}
-        </Card>
-      ) : null}
 
       {/* Setup checklist */}
       {incompleteSteps.length > 0 ? (
@@ -335,8 +263,6 @@ export function DashboardPage() {
           {recentEvents.length === 0 ? <p className="py-3 text-sm text-basic/45">{t('dash.noEvents')}</p> : null}
         </div>
       </Card>
-
-      {venue.data ? <VenueQrModal open={qrOpen} onClose={() => setQrOpen(false)} venue={venue.data} /> : null}
 
       <ConfirmDialog
         open={confirmClose}

@@ -2,7 +2,7 @@ import { ChevronLeft, Inbox } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { isApiError } from '../api/client'
-import { useCloseEvent, useCollectClaim, useDeleteEvent, useEvent, useEventClaims, useOpenEvent } from '../api/queries'
+import { useAllClaims, useCloseEvent, useCollectClaim, useDeleteEvent, useEvent, useOpenEvent } from '../api/queries'
 import type { Claim, ClaimStatus } from '../api/types'
 import { ClaimCard } from '../components/ClaimCard'
 import { MoveClaimModal, StoreClaimModal, claimActionError, claimActions } from '../components/ClaimModals'
@@ -37,7 +37,18 @@ export function EventDetailPage() {
   const isOpen = event?.status === 'open'
   const { t } = useI18n()
 
-  const claims = useEventClaims(eventId ?? null, { pollMs: isOpen ? 5000 : undefined })
+  // The pending queue (oldest first — staff work it top down) and the claim history
+  // (newest first) want opposite orders, so they are two queries; both fetch every
+  // page so the queue and the filter counts never silently truncate.
+  const claimsPollMs = isOpen ? 5000 : undefined
+  const queue = useAllClaims(
+    { eventId, status: 'pending', sortBy: 'createdAt', sortOrder: 'asc' },
+    { enabled: Boolean(eventId), pollMs: claimsPollMs },
+  )
+  const history = useAllClaims(
+    { eventId, sortBy: 'createdAt', sortOrder: 'desc' },
+    { enabled: Boolean(eventId), pollMs: claimsPollMs },
+  )
   const openEvent = useOpenEvent()
   const closeEvent = useCloseEvent()
   const deleteEvent = useDeleteEvent()
@@ -54,20 +65,30 @@ export function EventDetailPage() {
 
   const [flash, setFlash] = useFlash()
 
-  const allClaims = claims.data ?? []
+  const pendingQueue = queue.data ?? []
+  const historyClaims = history.data ?? []
   const counts = useMemo(() => {
-    const result = { pending: 0, stored: 0, collected: 0, unclaimed: 0 }
-    for (const claim of allClaims) {
-      result[claim.status] += 1
+    // Pending comes from the queue query — the authoritative pending list.
+    const result = { pending: pendingQueue.length, stored: 0, collected: 0, unclaimed: 0 }
+    for (const claim of historyClaims) {
+      if (claim.status !== 'pending') result[claim.status] += 1
     }
     return result
-  }, [allClaims])
-  const shown = filter === 'all' ? allClaims : allClaims.filter((claim) => claim.status === filter)
+  }, [pendingQueue, historyClaims])
+  const shown =
+    filter === 'all'
+      ? historyClaims
+      : filter === 'pending'
+        ? pendingQueue
+        : historyClaims.filter((claim) => claim.status === filter)
+
+  const claimsLoading = queue.isLoading || history.isLoading
+  const claimsError = history.isError ? history.error : queue.isError ? queue.error : null
 
   const filterOptions = FILTERS.map((option) => ({
     value: option.value,
     label: `${t(option.labelKey)} ${
-      option.value === 'all' ? allClaims.length : counts[option.value as ClaimStatus]
+      option.value === 'all' ? historyClaims.length : counts[option.value as ClaimStatus]
     }`,
   }))
 
@@ -97,9 +118,9 @@ export function EventDetailPage() {
   }
 
   // Mirrors the API's rule; on the list page the claim count is unknown, so only drafts are
-  // offered there. `allClaims` is every status of the event.
+  // offered there. `historyClaims` is every status of the event.
   const deletable =
-    event.status === 'draft' || (event.status === 'closed' && claims.isSuccess && allClaims.length === 0)
+    event.status === 'draft' || (event.status === 'closed' && history.isSuccess && historyClaims.length === 0)
 
   return (
     <div className="space-y-6">
@@ -153,8 +174,8 @@ export function EventDetailPage() {
 
       {flash ? <SuccessBanner message={flash} /> : null}
       {openEvent.isError ? <ErrorBanner message={openEventErrorText(openEvent.error, t)} /> : null}
-      {claims.isError ? (
-        <ErrorBanner message={isApiError(claims.error) ? claims.error.message : t('err.loadClaims')} />
+      {claimsError ? (
+        <ErrorBanner message={isApiError(claimsError) ? claimsError.message : t('err.loadClaims')} />
       ) : null}
 
       {/* Claims */}
@@ -165,7 +186,7 @@ export function EventDetailPage() {
             <h2 className="text-lg font-bold text-basic">{t('eventDetail.claims')}</h2>
           </div>
           <p className="text-xs font-medium text-basic/40">
-            {t('eventDetail.oldestFirst')}
+            {t(filter === 'pending' ? 'eventDetail.oldestFirst' : 'eventDetail.newestFirst')}
             {isOpen ? ` · ${t('eventDetail.refreshes')}` : ''}
           </p>
         </div>
@@ -178,16 +199,16 @@ export function EventDetailPage() {
           />
         </div>
         <div className="mt-4 space-y-3">
-          {claims.isLoading ? <LoadingPanel label={t('eventDetail.loadingClaims')} /> : null}
+          {claimsLoading ? <LoadingPanel label={t('eventDetail.loadingClaims')} /> : null}
           {shown.map((claim) => (
             <ClaimCard key={claim.id} claim={claim} actions={actionsFor(claim)} />
           ))}
-          {!claims.isLoading && shown.length === 0 ? (
+          {!claimsLoading && shown.length === 0 ? (
             <EmptyState
               icon={Inbox}
-              title={allClaims.length === 0 ? t('eventDetail.noClaimsTitle') : t('eventDetail.nothingHere')}
+              title={historyClaims.length === 0 ? t('eventDetail.noClaimsTitle') : t('eventDetail.nothingHere')}
               description={
-                allClaims.length === 0
+                historyClaims.length === 0
                   ? t('eventDetail.noClaimsBody')
                   : t('eventDetail.noClaimsForFilter', { status: t(filterLabelKeys[filter]) })
               }

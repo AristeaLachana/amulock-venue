@@ -51,6 +51,7 @@ const PickupPage = lazyPage(() => import('./pages/PickupPage').then((m) => ({ de
 const PositionsPage = lazyPage(() => import('./pages/PositionsPage').then((m) => ({ default: m.PositionsPage })))
 const EventsPage = lazyPage(() => import('./pages/EventsPage').then((m) => ({ default: m.EventsPage })))
 const EventDetailPage = lazyPage(() => import('./pages/EventDetailPage').then((m) => ({ default: m.EventDetailPage })))
+const AccountPage = lazyPage(() => import('./pages/AccountPage').then((m) => ({ default: m.AccountPage })))
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -224,6 +225,14 @@ function ClerkApp() {
                   element={
                     <Suspense fallback={<LoadingPanel />}>
                       <EventDetailPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/account"
+                  element={
+                    <Suspense fallback={<LoadingPanel />}>
+                      <AccountPage />
                     </Suspense>
                   }
                 />

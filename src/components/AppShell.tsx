@@ -1,7 +1,7 @@
-import { UserButton } from '@clerk/react'
+import { useUser } from '@clerk/react'
 import { CalendarDays, LayoutDashboard, LayoutGrid, PackageCheck, PackagePlus } from 'lucide-react'
 import { Suspense } from 'react'
-import { useLocation, NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useCurrentEvent, useVenue } from '../api/queries'
 import { LangToggle, useI18n, type TextKey } from '../i18n'
 import { ErrorBoundary, PageErrorFallback } from './ErrorBoundary'
@@ -20,6 +20,7 @@ export function AppShell() {
   const current = useCurrentEvent(12000)
   const location = useLocation()
   const { t } = useI18n()
+  const { isLoaded: userLoaded, user } = useUser()
   const venueName = venue.data?.name
   const venueMissing = venue.isSuccess && venue.data === null
 
@@ -35,7 +36,7 @@ export function AppShell() {
           </div>
         </div>
         <div className="px-5 pb-4">
-          <p className="truncate text-sm font-semibold text-cream/80" title={venueName ?? undefined}>
+          <p className="truncate text-sm font-bold text-cream" title={venueName ?? undefined}>
             {venueName ?? (venue.isLoading ? '…' : t('shell.venueFallback'))}
           </p>
         </div>
@@ -56,8 +57,33 @@ export function AppShell() {
             </NavLink>
           ))}
         </nav>
-        <div className="border-t border-cream/10 px-5 py-4">
-          <UserButton />
+        <div className="border-t border-cream/10 px-3 py-4">
+          {/* Account entry — replaces Clerk's UserButton; sign-out lives on /account. */}
+          <NavLink
+            to="/account"
+            end
+            className={({ isActive }) =>
+              `flex items-center gap-3 rounded-xl px-3 py-2.5 transition ${
+                isActive ? 'bg-gold/15 text-gold' : 'text-cream/60 hover:bg-white/5 hover:text-cream'
+              }`
+            }
+          >
+            {userLoaded && user ? (
+              <>
+                <img src={user.imageUrl} alt="" className="size-9 shrink-0 rounded-full" />
+                {/* Clerk users carry no name — the venue name already sits at the top
+                    of the sidebar, so the account row shows just the email. */}
+                <span className="min-w-0 truncate text-sm font-semibold">
+                  {user.primaryEmailAddress?.emailAddress ?? t('account.noEmail')}
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="size-9 shrink-0 animate-pulse rounded-full bg-cream/15" />
+                <span className="min-w-0 text-sm font-semibold">…</span>
+              </>
+            )}
+          </NavLink>
         </div>
       </aside>
 
@@ -84,9 +110,17 @@ export function AppShell() {
           <div className="flex items-center gap-3">
             <LangToggle />
             {/* Mobile only — the desktop sidebar already shows the account. */}
-            <div className="origin-right scale-90 md:hidden">
-              <UserButton />
-            </div>
+            <Link
+              to="/account"
+              aria-label={t('account.title')}
+              className="shrink-0 rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 hover:ring-2 hover:ring-gold/60 md:hidden"
+            >
+              {userLoaded && user ? (
+                <img src={user.imageUrl} alt="" className="block size-9 rounded-full" />
+              ) : (
+                <span className="block size-9 animate-pulse rounded-full bg-basic/10" />
+              )}
+            </Link>
           </div>
         </header>
 
