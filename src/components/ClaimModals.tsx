@@ -137,7 +137,7 @@ export function StoreClaimModal({ claim, open, onClose, onSuccess }: ClaimAction
   )
 }
 
-/** Move a stored claim to another free position (needs the backend move endpoint — docs/move-endpoint.md). */
+/** Move a stored claim to another free position. */
 export function MoveClaimModal({ claim, open, onClose, onSuccess }: ClaimActionModalProps) {
   const { positions, occupiedBy, freePositions } = useOccupancy(open ? claim?.eventId ?? null : null, 5000)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -176,13 +176,6 @@ export function MoveClaimModal({ claim, open, onClose, onSuccess }: ClaimActionM
     })
   }
 
-  let errorBanner: string | null = null
-  if (move.isError && isApiError(move.error) && move.error.isRouteNotFound) {
-    errorBanner = t('modal.moveUnavailable')
-  } else if (move.isError) {
-    errorBanner = claimActionError(move.error, t)
-  }
-
   return (
     <Modal open={open} onClose={handleClose} title={t('modal.moveTitle')}>
       <div className="space-y-4">
@@ -197,7 +190,7 @@ export function MoveClaimModal({ claim, open, onClose, onSuccess }: ClaimActionM
             onSelect={setSelectedId}
           />
         </div>
-        {errorBanner ? <ErrorBanner message={errorBanner} /> : null}
+        {move.isError ? <ErrorBanner message={claimActionError(move.error, t)} /> : null}
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={handleClose}>
             {t('common.cancel')}

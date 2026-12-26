@@ -38,7 +38,6 @@ const en = {
   'nav.positions': 'Positions',
   'nav.events': 'Events',
   'shell.console': 'Venue console',
-  'shell.venueFallback': 'Venue',
   'shell.live': 'Live · {name}',
   'shell.closed': 'Cloakroom closed',
   'shell.statusLoading': 'Checking…',
@@ -86,8 +85,6 @@ const en = {
   'modal.moveTitle': 'Move claim',
   'modal.moveButton': 'Move',
   'modal.moveIntro': 'Move the claim from {from} to another free position. The claim stays stored; nothing changes for the guest.',
-  'modal.moveUnavailable':
-    "Moving isn't available on your API yet. Add the move endpoint using the contract in docs/move-endpoint.md — this dialog will work right away after that.",
 
   // -- Generic errors
   'err.reachApi': 'Could not reach the Amulock API.',
@@ -168,6 +165,7 @@ const en = {
   'account.yourDetails': 'Your details',
   'account.signOut': 'Sign out',
   'account.noEmail': 'No email on file',
+  'account.venueFallback': 'Venue',
 
   // -- Drop-off
   'dropoff.title': 'Drop-off',
@@ -457,7 +455,6 @@ const el: Record<keyof typeof en, string> = {
   'nav.positions': 'Θέσεις',
   'nav.events': 'Εκδηλώσεις',
   'shell.console': 'Κονσόλα διαχείρισης',
-  'shell.venueFallback': 'Χώρος',
   'shell.live': 'Σε λειτουργία · {name}',
   'shell.closed': 'Η γκαρνταρόμπα είναι κλειστή',
   'shell.statusLoading': 'Έλεγχος…',
@@ -505,8 +502,6 @@ const el: Record<keyof typeof en, string> = {
   'modal.moveTitle': 'Μετακίνηση δελτίου',
   'modal.moveButton': 'Μετακίνηση',
   'modal.moveIntro': 'Μετακίνησε το δελτίο από τη θέση {from} σε άλλη ελεύθερη θέση. Το δελτίο μένει αποθηκευμένο· τίποτα δεν αλλάζει για τον επισκέπτη.',
-  'modal.moveUnavailable':
-    'Η μετακίνηση δεν είναι διαθέσιμη στο API σου ακόμα. Πρόσθεσε το endpoint μετακίνησης σύμφωνα με το docs/move-endpoint.md — αυτό το παράθυρο θα δουλέψει αμέσως μετά.',
 
   // -- Generic errors
   'err.reachApi': 'Δεν ήταν δυνατή η επικοινωνία με το API του Amulock.',
@@ -587,6 +582,7 @@ const el: Record<keyof typeof en, string> = {
   'account.yourDetails': 'Τα στοιχεία σου',
   'account.signOut': 'Αποσύνδεση',
   'account.noEmail': 'Χωρίς email',
+  'account.venueFallback': 'Χώρος',
 
   // -- Drop-off
   'dropoff.title': 'Κατάθεση',

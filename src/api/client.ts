@@ -16,11 +16,6 @@ export class ApiError extends Error {
     this.code = code
     this.status = status
   }
-
-  /** True when the route itself does not exist (as opposed to a typed API error). */
-  get isRouteNotFound(): boolean {
-    return this.status === 404 && this.code === 'HttpError404'
-  }
 }
 
 export function isApiError(value: unknown, code?: string): value is ApiError {
@@ -71,9 +66,6 @@ async function toApiError(response: Response): Promise<ApiError> {
   }
   if (response.status === 401) {
     message = 'Your sign-in session expired. Refresh the page and sign in again.'
-  }
-  if (response.status === 404 && code === 'HttpError404') {
-    message = 'Endpoint not found'
   }
   return new ApiError(code, message, response.status)
 }

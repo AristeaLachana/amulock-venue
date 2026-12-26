@@ -87,11 +87,7 @@ export const api = {
     http.post<Claim>(`/api/v1/venue/claims/${claimId}/store`, { positionId: positionId ?? null }),
   /** Pickup: stored or unclaimed → collected. */
   collectClaim: (claimId: string) => http.post<Claim>(`/api/v1/venue/claims/${claimId}/collect`),
-  /**
-   * Move a stored claim to another free position.
-   * NOTE: this endpoint still needs to be added to the backend —
-   * the contract is documented in docs/move-endpoint.md.
-   */
+  /** Move a stored claim to another free position (a no-op if it's already there). */
   moveClaim: (claimId: string, positionId: string) =>
     http.post<Claim>(`/api/v1/venue/claims/${claimId}/move`, { positionId }),
 }

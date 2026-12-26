@@ -27,9 +27,5 @@ Adding or changing an endpoint follows a fixed path — keep the layering:
 All HTTP goes through `src/api/client.ts` (`http.get/post/patch`), which:
 
 - attaches the Clerk session token as `Authorization: Bearer …` via `setTokenGetter`, wired by `TokenBridge` in `App.tsx` — don't pass tokens yourself.
-- normalizes the API's `{"error": "Code", "message": "…"}` envelope (and FastAPI 422 `detail`) into `ApiError`. **Match errors by code, not HTTP status**: `isApiError(error, 'PositionOccupiedError')`. A 404 with code `HttpError404` means the route doesn't exist (`error.isRouteNotFound`).
+- normalizes the API's `{"error": "Code", "message": "…"}` envelope (and FastAPI 422 `detail`) into `ApiError`. **Match errors by code, not HTTP status**: `isApiError(error, 'PositionOccupiedError')`.
 - Query retry policy (no retry on 4xx) is set once on the `QueryClient` in `App.tsx` — handle expected user errors inside `queryFn` (return `null`) instead of retrying.
-
-## Known gap: move endpoint
-
-`POST /api/v1/venue/claims/{claim_id}/move` does not exist on the backend yet. The frontend is fully wired: the mutation is in `queries.ts` and the UI (ClaimModals.tsx) detects the missing route via `isRouteNotFound` and shows a friendly message. The contract to implement (in the backend repo) is in `docs/move-endpoint.md` — keep frontend and doc in sync if the contract changes.

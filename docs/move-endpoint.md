@@ -1,12 +1,10 @@
-# Move claim — backend contract
+# Move claim — endpoint reference
 
-The venue app needs one endpoint the current Amulock API doesn't have yet: moving a **stored** claim to another
-free position (e.g. to consolidate hangers, free a broken rail, or re-organize during the night).
+`POST /api/v1/venue/claims/{claim_id}/move` moves a **stored** claim to another free position (e.g. to consolidate
+hangers, free a broken rail, or re-organize during the night). The endpoint is implemented in the Amulock API, and
+the venue app's **Move** dialog calls it.
 
-The frontend is already wired to this contract. Until the endpoint exists, the **Move** dialogs show:
-
-> Moving isn't available on your API yet. Add the move endpoint using the contract in docs/move-endpoint.md —
-> this dialog will work right away after that.
+The OpenAPI spec at <http://localhost:5000/docs> is authoritative — this doc records the semantics behind it.
 
 ## Endpoint
 
@@ -25,7 +23,7 @@ Content-Type: application/json
 ```
 
 - `positionId` (required, UUID) — the target position. The frontend only offers **free, active** positions of the
-  claim's event, but the endpoint must still validate.
+  claim's event, but the endpoint validates on its own.
 
 ### Success response — `200`
 
@@ -36,28 +34,34 @@ Content-Type: application/json
 - `storedAt`: unchanged (the original drop-off time)
 - `collectedAt`: `null`
 
+Moving to the position the claim already holds is a `200` no-op — the claim is returned unchanged.
+
 ### Errors
 
 Same `{"error": "Code", "message": "…"}` envelope as the rest of the API:
 
-| `error` | Meaning |
-| --- | --- |
-| `ClaimNotFoundError` | No claim with this id for the venue. |
-| `ClaimWrongStateError` | The claim is not currently stored (pending / collected / unclaimed). |
-| `EventNotOpenError` | The claim's event is not open. |
-| `PositionNotFoundError` | No position with this id for the venue. |
-| `PositionOccupiedError` | The target position already holds a stored claim. |
+| `error` | HTTP | Meaning |
+| --- | --- | --- |
+| `ClaimNotFoundError` | 404 | No claim with this id for the venue. |
+| `PositionNotFoundError` | 404 | No usable position with this id for the venue — unknown, belonging to another venue, or inactive. |
+| `ClaimWrongStateError` | 409 | The claim is not currently stored (pending / collected / unclaimed). |
+| `PositionOccupiedError` | 409 | The target position already holds a stored claim. |
 
-(HTTP status codes can follow the existing conventions for these codes in the codebase — the frontend matches on the
-`error` code, not the status.)
+There is no `EventNotOpenError` for move: closing an event turns its stored claims into `unclaimed`, so moving a
+claim of a closed event surfaces as `ClaimWrongStateError`.
 
-## Suggested semantics
+The frontend matches on the `error` code, not the HTTP status.
 
-1. Verify the claim belongs to the venue, is `stored`, and its event is open.
-2. Verify the target position belongs to the venue, is active, and is not occupied by another stored claim in the
-   same event.
-3. Re-point the claim to the target position (single transaction).
-4. Do not touch `storedAt`; emit a fresh `ClaimResponse`.
+## Semantics
+
+1. Lock the claim's event, then the claim row — a concurrent close can't slip between the checks and the write.
+2. The claim must belong to the venue and be `stored`; anything else is `ClaimNotFoundError` or `ClaimWrongStateError`.
+3. Same position → no-op: the claim is returned as is.
+4. The target must belong to the venue, be active, and be free within the claim's event (no other `stored` claim of
+   that event holds it) — otherwise `PositionNotFoundError` or `PositionOccupiedError`.
+5. Re-point the claim to the target position in a single transaction. If two moves race onto the same position and
+   hit the one-claim-per-position unique constraint, the loser gets `PositionOccupiedError`.
+6. `storedAt` is not touched; a fresh `ClaimResponse` is returned.
 
 ## Example
 

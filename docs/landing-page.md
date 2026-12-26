@@ -13,7 +13,7 @@ Product facts used for the copy (sources: this repo's README + the guest app at
   No app install; EL/EN; "We only use your details to notify you if something is left behind."
 - Venue side: Clerk sign-in, positions (zones + numbers) with live occupancy, events (open/close),
   QR drop-off and pickup, offline-guest fallback (create claim at counter, search by contact),
-  claim notes, move claim (backend endpoint pending, see `docs/move-endpoint.md`), printable venue QR.
+  claim notes, move claim, printable venue QR.
 
 ## Decisions (agreed with user)
 

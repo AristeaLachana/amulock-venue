@@ -42,8 +42,8 @@ export function AccountPage() {
     })
   }
 
-  /** Same fallback chain as the shell's sidebar: … while loading, "Venue" when missing. */
-  const venueName = venue.data?.name ?? (venue.isLoading ? '…' : t('shell.venueFallback'))
+  /** Fallback for the details card: … while loading, "Venue" when no venue is linked. */
+  const venueName = venue.data?.name ?? (venue.isLoading ? '…' : t('account.venueFallback'))
 
   return (
     <div className="space-y-6">
