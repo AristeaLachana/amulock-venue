@@ -86,20 +86,33 @@ export function DashboardPage() {
 
   const setupSteps = [
     {
-      done: (positions.data?.length ?? 0) > 0,
+      id: 'positions',
+      done: (positions.data ?? []).some((position) => position.isActive),
       label: t('dash.step1Label'),
       actionLabel: t('dash.step1Action'),
       to: '/positions',
     },
     {
+      id: 'events',
       done: recentEvents.length > 0,
       label: t('dash.step2Label'),
       actionLabel: t('dash.step2Action'),
       to: '/events',
     },
-    { done: Boolean(liveEvent), label: t('dash.step3Label'), actionLabel: t('dash.step3Action'), to: '/events' },
+    {
+      id: 'open',
+      done: recentEvents.some((event) => event.status !== 'draft'),
+      label: t('dash.step3Label'),
+      actionLabel: t('dash.step3Action'),
+      to: '/events',
+    },
   ]
   const incompleteSteps = setupSteps.filter((step) => !step.done)
+  // Show the checklist only once every step's data has settled: while loading — or
+  // after a failed first fetch — the steps would read as incomplete on an already
+  // set-up venue. A failed background refetch keeps the last good data (the same
+  // stale-while-error behavior the rest of the page already has).
+  const checklistReady = positions.data !== undefined && events.data !== undefined
   const draftEvents = recentEvents.filter((event) => event.status === 'draft')
 
   if (venue.isLoading || current.isLoading) {
@@ -213,12 +226,12 @@ export function DashboardPage() {
       )}
 
       {/* Setup checklist */}
-      {incompleteSteps.length > 0 ? (
+      {incompleteSteps.length > 0 && checklistReady ? (
         <Card className="p-5 sm:p-6">
           <h3 className="text-base font-bold text-basic">{t('dash.setupTitle')}</h3>
           <ul className="mt-3 space-y-3">
             {setupSteps.map((step) => (
-              <li key={step.label} className="flex items-center justify-between gap-3">
+              <li key={step.id} className="flex items-center justify-between gap-3">
                 <span className="flex items-center gap-2.5 text-sm font-medium text-basic/80">
                   {step.done ? (
                     <Check className="size-5 shrink-0 text-emerald-600" />
