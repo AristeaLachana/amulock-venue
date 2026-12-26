@@ -5,12 +5,16 @@ import { isApiError } from '../api/client'
 import {
   useAllClaims,
   useCloseEvent,
+  useCollectClaim,
   useCurrentEvent,
   useEvents,
   useOccupancy,
   useOpenEvent,
   useVenue,
 } from '../api/queries'
+import type { Claim } from '../api/types'
+import { StoreClaimModal, claimActionError } from '../components/ClaimModals'
+import { LeftBehindCard, OccupancyCard, WaitingQueueCard } from '../components/DashboardCards'
 import { Button, Card, ConfirmDialog, ErrorBanner, EventStatusBadge, LoadingPanel, PageHeader, SuccessBanner } from '../components/ui'
 import { useI18n } from '../i18n'
 import { openEventErrorText } from '../messages'
@@ -52,19 +56,27 @@ export function DashboardPage() {
   const liveEvent = current.data ?? null
   // useOccupancy only fetches stored claims (enough for the free count), so the status
   // tiles get their own all-status claims query.
-  const { positions, claims: storedClaims, freePositions } = useOccupancy(liveEvent?.id ?? null, 8000)
+  const { positions, claims: storedClaims, occupiedBy, freePositions } = useOccupancy(liveEvent?.id ?? null, 8000)
   const claims = useAllClaims(
     { eventId: liveEvent?.id, sortBy: 'createdAt', sortOrder: 'desc' },
     { enabled: Boolean(liveEvent), pollMs: 8000 },
   )
+  // Items left behind by past events. No eventId, so it spans every event — items
+  // only become unclaimed when an event closes, exactly when the live event's
+  // Unclaimed tile stops seeing them.
+  const unclaimed = useAllClaims({ status: 'unclaimed', sortBy: 'createdAt', sortOrder: 'asc' }, { pollMs: 15000 })
   const closeEvent = useCloseEvent()
   const openEvent = useOpenEvent()
+  const collect = useCollectClaim()
   const { t } = useI18n()
 
   const [confirmClose, setConfirmClose] = useState(false)
+  const [storeTarget, setStoreTarget] = useState<Claim | null>(null)
+  const [collectTarget, setCollectTarget] = useState<Claim | null>(null)
   const [flash, setFlash] = useFlash()
 
   const recentEvents = events.data ?? []
+  const leftBehind = unclaimed.data ?? []
 
   const claimCounts = useMemo(() => {
     const counts = { pending: 0, stored: 0, collected: 0, unclaimed: 0 }
@@ -73,6 +85,21 @@ export function DashboardPage() {
     }
     return counts
   }, [claims.data])
+
+  // The counter queue, oldest first (staff work it top down). Derived from the
+  // all-status claims query the tiles already use, so it costs no extra request.
+  const pendingClaims = useMemo(
+    () =>
+      (claims.data ?? [])
+        .filter((claim) => claim.status === 'pending')
+        .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()),
+    [claims.data],
+  )
+  // Claims carry only eventId; the left-behind list spans events, so resolve names here.
+  const eventById = useMemo(
+    () => new Map((events.data ?? []).map((event) => [event.id, event])),
+    [events.data],
+  )
 
   // Live stats — only shown when the counts and occupancy queries are healthy and
   // settled: while loading they would read 0, and on a claims failure the free
@@ -251,31 +278,25 @@ export function DashboardPage() {
         </Card>
       ) : null}
 
-      {/* Recent events */}
-      <Card className="p-5 sm:p-6">
-        <div className="flex items-center justify-between">
-          <h3 className="text-base font-bold text-basic">{t('dash.recentEvents')}</h3>
-          <Link to="/events" className="text-sm font-semibold text-basic hover:underline hover:decoration-gold">
-            {t('dash.viewAll')}
-          </Link>
+      {/* Left behind — unclaimed items from every past event. A nag: a failed first
+       * fetch shows an error instead of hiding (which would read as "all clear");
+       * a failed refetch keeps the last good list, like the rest of the page. */}
+      {unclaimed.data === undefined && unclaimed.isError ? (
+        <ErrorBanner message={isApiError(unclaimed.error) ? unclaimed.error.message : t('err.loadClaims')} />
+      ) : leftBehind.length > 0 ? (
+        <LeftBehindCard claims={leftBehind} eventById={eventById} onCollect={setCollectTarget} />
+      ) : null}
+
+      {/* Live-only companions to the stat tiles: same data and same gate, so they
+       * can never disagree with the tiles above. */}
+      {liveEvent && !statsLoading && !statsError ? (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <WaitingQueueCard claims={pendingClaims} eventId={liveEvent.id} onStore={setStoreTarget} />
+          <OccupancyCard positions={positions.data ?? []} occupiedBy={occupiedBy} />
         </div>
-        <div className="mt-2 divide-y divide-basic/10">
-          {recentEvents.slice(0, 5).map((event) => (
-            <Link
-              key={event.id}
-              to={`/events/${event.id}`}
-              className="-mx-2 flex items-center justify-between gap-3 rounded-xl px-2 py-3 transition hover:bg-basic/5"
-            >
-              <div className="flex min-w-0 items-center gap-3">
-                <EventStatusBadge status={event.status} />
-                <span className="truncate text-sm font-semibold text-basic/90">{event.name}</span>
-              </div>
-              <span className="shrink-0 text-xs text-basic/60">{formatDateTime(event.startsAt)}</span>
-            </Link>
-          ))}
-          {recentEvents.length === 0 ? <p className="py-3 text-sm text-basic/60">{t('dash.noEvents')}</p> : null}
-        </div>
-      </Card>
+      ) : null}
+
+      <StoreClaimModal claim={storeTarget} open={Boolean(storeTarget)} onClose={() => setStoreTarget(null)} />
 
       <ConfirmDialog
         open={confirmClose}
@@ -295,6 +316,27 @@ export function DashboardPage() {
         message={t('confirm.closeMessage')}
         confirmLabel={t('confirm.closeButton')}
         error={closeEvent.isError ? (isApiError(closeEvent.error) ? closeEvent.error.message : t('err.closeEvent')) : null}
+      />
+
+      <ConfirmDialog
+        open={Boolean(collectTarget)}
+        onClose={() => setCollectTarget(null)}
+        onConfirm={() => {
+          const target = collectTarget
+          if (!target) return
+          const label = target.position?.label ?? '—'
+          collect.mutate(target.id, {
+            onSuccess: () => {
+              setCollectTarget(null)
+              setFlash(t('flash.itemsReturned', { label }))
+            },
+          })
+        }}
+        busy={collect.isPending}
+        title={t('confirm.returnTitle')}
+        message={t('confirm.returnMessage', { label: collectTarget?.position?.label ?? '—' })}
+        confirmLabel={t('confirm.returnItems')}
+        error={collect.isError ? claimActionError(collect.error, t) : null}
       />
     </div>
   )
