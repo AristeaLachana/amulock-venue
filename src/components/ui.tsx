@@ -7,8 +7,12 @@ import {
 } from 'lucide-react'
 import {
   useEffect,
+  useId,
+  useRef,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
+  // Aliased: the Modal below still uses the DOM `KeyboardEvent` type.
+  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   type TextareaHTMLAttributes,
 } from 'react'
@@ -57,6 +61,7 @@ export function Button({
     <button
       className={`inline-flex select-none items-center justify-center gap-2 rounded-control font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 disabled:cursor-not-allowed disabled:opacity-50 ${buttonVariantClasses[variant]} ${buttonSizeClasses[size]} ${className}`}
       disabled={disabled || loading}
+      aria-busy={loading}
       {...props}
     >
       {loading ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
@@ -75,27 +80,71 @@ interface ModalProps {
   wide?: boolean
 }
 
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+function getFocusable(root: HTMLElement): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
+}
+
 export function Modal({ open, onClose, title, children, wide = false }: ModalProps) {
   const { t } = useI18n()
+  const titleId = useId()
+  const panelRef = useRef<HTMLDivElement>(null)
+  // Keep the latest close handler without re-subscribing the key listener every render.
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
 
   useEffect(() => {
     if (!open) return
+    const panel = panelRef.current
+    // Remember what was focused before the dialog opened, then move focus into it.
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    if (panel) panel.focus()
     const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape') {
+        onCloseRef.current()
+        return
+      }
+      if (event.key !== 'Tab' || !panel) return
+      // Trap Tab inside the dialog.
+      const focusables = getFocusable(panel)
+      if (focusables.length === 0) return
+      const first = focusables[0]!
+      const last = focusables[focusables.length - 1]!
+      const active = document.activeElement
+      if (event.shiftKey) {
+        if (active === first || !panel.contains(active)) {
+          event.preventDefault()
+          last.focus()
+        }
+      } else if (active === last || !panel.contains(active)) {
+        event.preventDefault()
+        first.focus()
+      }
     }
     window.addEventListener('keydown', handleKey)
-    return () => window.removeEventListener('keydown', handleKey)
-  }, [open, onClose])
+    // Lock background scroll while the dialog is open.
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      window.removeEventListener('keydown', handleKey)
+      document.body.style.overflow = previousOverflow
+      previouslyFocused?.focus()
+    }
+  }, [open])
 
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <div className="absolute inset-0 bg-basic/30 backdrop-blur-sm" onClick={onClose} />
       <div
-        className={`relative max-h-[92vh] w-full overflow-y-auto rounded-t-card border border-gold/50 bg-white/70 text-basic shadow-card sm:rounded-card ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}
+        ref={panelRef}
+        tabIndex={-1}
+        className={`relative max-h-[92vh] w-full overflow-y-auto rounded-t-card border border-gold/50 bg-white/70 text-basic shadow-card focus:outline-none sm:rounded-card ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}
       >
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-gold/30 bg-white/80 px-5 py-4 backdrop-blur">
-          <h2 className="text-base font-bold text-basic">{title}</h2>
+          <h2 id={titleId} className="text-base font-bold text-basic">{title}</h2>
           <button
             type="button"
             onClick={onClose}
@@ -115,7 +164,7 @@ export function Modal({ open, onClose, title, children, wide = false }: ModalPro
 
 // Paper input: translucent white fill, ink hairline, gold focus ring.
 export const inputClassName =
-  'w-full rounded-control border-[1.5px] border-basic/20 bg-white/50 px-3.5 py-2.5 text-sm text-basic transition placeholder:text-basic/40 focus:border-gold focus:outline-none focus:ring-4 focus:ring-gold/18 disabled:opacity-60'
+  'w-full rounded-control border-[1.5px] border-basic/20 bg-white/50 px-3.5 py-2.5 text-sm text-basic transition placeholder:text-basic/50 focus:border-gold focus:outline-none focus:ring-4 focus:ring-gold/18 disabled:opacity-60'
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   const { className = '', ...rest } = props
@@ -139,7 +188,7 @@ export function Field({ label, hint, error, children }: FieldProps) {
     <label className="block">
       <span className="mb-1.5 block text-sm font-semibold text-basic/85">{label}</span>
       {children}
-      {hint && !error ? <span className="mt-1 block text-xs text-basic/50">{hint}</span> : null}
+      {hint && !error ? <span className="mt-1 block text-xs text-basic/60">{hint}</span> : null}
       {error ? (
         <span className="mt-1 inline-flex rounded-md bg-error/15 px-2 py-0.5 text-xs font-bold text-basic">
           {error}
@@ -161,16 +210,36 @@ interface SegmentedProps<T extends string> {
   ariaLabel?: string
 }
 
-/** Pill toggle — paper track, ink-stamp active pill (guest's `.seg` shape). */
+/** Pill toggle — paper track, ink-stamp active pill (guest's `.seg` shape).
+ *  ARIA radiogroup with roving tabindex: exactly one option is selected, and
+ *  arrow keys / Home / End move both selection and focus. */
 export function Segmented<T extends string>({ options, value, onChange, ariaLabel }: SegmentedProps<T>) {
+  const buttonRefs = useRef<(HTMLButtonElement | null)[]>([])
+  // `value` is always one of `options` at every call site (controlled), so this never lands on -1.
+  const selected = options.findIndex((option) => option.value === value)
+
+  function handleKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    let next: number | null = null
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (selected + 1) % options.length
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (selected - 1 + options.length) % options.length
+    else if (event.key === 'Home') next = 0
+    else if (event.key === 'End') next = options.length - 1
+    if (next === null) return
+    event.preventDefault()
+    onChange(options[next]!.value)
+    buttonRefs.current[next]?.focus()
+  }
+
   return (
-    <div role="tablist" aria-label={ariaLabel} className="inline-flex flex-wrap gap-1 rounded-full bg-basic/10 p-1">
-      {options.map((option) => (
+    <div role="radiogroup" aria-label={ariaLabel} onKeyDown={handleKeyDown} className="inline-flex flex-wrap gap-1 rounded-full bg-basic/10 p-1">
+      {options.map((option, index) => (
         <button
           key={option.value}
+          ref={(el) => { buttonRefs.current[index] = el }}
           type="button"
-          role="tab"
-          aria-selected={value === option.value}
+          role="radio"
+          aria-checked={value === option.value}
+          tabIndex={value === option.value ? 0 : -1}
           className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
             value === option.value ? 'bg-basic text-cream' : 'text-basic/60 hover:text-basic'
           }`}
@@ -238,10 +307,10 @@ export function SourceBadge({ source }: { source: ClaimSource }) {
 
 // ---------------------------------------------------------------- Feedback
 
-/** Stamped notice — the dark ink fill keeps the colored text readable on the paper page and cards. */
+/** Paper notice — salmon wash with ink text, matching Field's error treatment. */
 export function ErrorBanner({ message, children }: { message: string; children?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-error/30 bg-basic px-4 py-3 text-sm text-error">
+    <div role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl border border-error/40 bg-error/15 px-4 py-3 text-sm text-basic">
       <AlertTriangle className="size-5 shrink-0" />
       <span className="min-w-0 flex-1 font-medium">{message}</span>
       {children}
@@ -249,11 +318,23 @@ export function ErrorBanner({ message, children }: { message: string; children?:
   )
 }
 
-export function SuccessBanner({ message }: { message: string }) {
+/** Paper notice — emerald wash, ink text, green check (matches the DropoffPage success panel). */
+export function SuccessBanner({ message, onDismiss }: { message: string; onDismiss?: () => void }) {
+  const { t } = useI18n()
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-emerald-400/30 bg-basic px-4 py-3 text-sm font-medium text-emerald-300">
-      <CircleCheck className="size-5 shrink-0" />
-      {message}
+    <div role="status" className="flex items-center gap-3 rounded-2xl border border-emerald-600/30 bg-emerald-400/15 px-4 py-3 text-sm font-medium text-basic">
+      <CircleCheck className="size-5 shrink-0 text-emerald-600" />
+      <span className="min-w-0 flex-1">{message}</span>
+      {onDismiss ? (
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label={t('common.dismiss')}
+          className="shrink-0 rounded-lg p-1.5 text-basic/50 transition hover:bg-basic/5 hover:text-basic"
+        >
+          <X className="size-4" />
+        </button>
+      ) : null}
     </div>
   )
 }
@@ -266,10 +347,6 @@ export function LoadingPanel({ label }: { label?: string }) {
       {label ?? t('common.loading')}
     </div>
   )
-}
-
-export function Spinner({ className = '' }: { className?: string }) {
-  return <Loader2 className={`size-5 animate-spin text-basic/50 ${className}`} aria-label="Loading" />
 }
 
 interface EmptyStateProps {
@@ -338,6 +415,8 @@ interface ConfirmDialogProps {
   cancelLabel?: string
   danger?: boolean
   busy?: boolean
+  /** Failure text for the confirm action, shown inside the dialog (never behind the overlay). */
+  error?: string | null
 }
 
 export function ConfirmDialog({
@@ -350,11 +429,19 @@ export function ConfirmDialog({
   cancelLabel,
   danger = false,
   busy = false,
+  error,
 }: ConfirmDialogProps) {
   const { t } = useI18n()
+  // Busy-safe close: backdrop, Escape and the X all funnel through onClose — gate them
+  // so a mid-mutation dismiss can't hide the outcome rendered inside this dialog.
   return (
-    <Modal open={open} onClose={onClose} title={title}>
+    <Modal open={open} onClose={() => { if (!busy) onClose() }} title={title}>
       <p className="text-sm leading-relaxed text-basic/70">{message}</p>
+      {error ? (
+        <div className="mt-3">
+          <ErrorBanner message={error} />
+        </div>
+      ) : null}
       <div className="mt-5 flex justify-end gap-2">
         <Button variant="outline" onClick={onClose} disabled={busy}>
           {cancelLabel ?? t('common.cancel')}

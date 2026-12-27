@@ -10,14 +10,14 @@ guest QR codes — with a phone/email fallback for guests without a working phon
 - **Positions** — create ranges of positions per zone (e.g. zone `A`, 1–40 → `A-1`…`A-40`), activate/deactivate, and
   see live free/occupied state during an open event.
 - **Events** — create draft events (name, start, guest-facing offer text), open the cloakroom, close it at the end of
-  the night (stored claims become unclaimed, pending ones are deleted).
+  the night (stored claims become unclaimed, pending ones are deleted). Drafts and closed events without claims can be
+  deleted.
 - **Drop-off** — scan the guest's QR, pick a free position (or use the next free one), store the items. Each claim
   takes exactly one position and can carry a note.
 - **Pickup** — scan the guest's QR and return the items.
 - **Offline guests** — create a claim at the counter with the guest's phone or email; at pickup, search by that
   contact and validate + return from the dashboard.
-- **Move claim** — move a stored claim to another free position *(requires one backend endpoint — see
-  [docs/move-endpoint.md](docs/move-endpoint.md))*.
+- **Move claim** — move a stored claim to another free position.
 
 ## Tech stack
 
@@ -44,7 +44,7 @@ The app runs at **http://localhost:5173** (the port is fixed — the API's CORS 
 | --- | --- | --- | --- |
 | `VITE_CLERK_PUBLISHABLE_KEY` | yes | — | Your Clerk application's publishable key (`pk_test_…` / `pk_live_…`) |
 | `VITE_API_URL` | no | `http://localhost:5000` | Base URL of the Amulock API |
-| `VITE_GUEST_APP_URL` | no | `https://amulock-guest.aristealachana.workers.dev` | URL of the Amulock guest app — target of the venue QR (`?counter=<token>`) |
+| `VITE_GUEST_APP_URL` | no | `https://amulock-guest.aristealachana.workers.dev` | URL of the Amulock guest app — target of the venue QR (`/venue/<token>`) |
 
 ## Clerk setup (one-time)
 
@@ -73,7 +73,7 @@ the dashboard shows a banner until the venue exists.
 4. **Pickup:** Pickup page → scan the guest's QR → **Return items**. For the offline guest: **Phone / email** tab →
    search → verify identity (masked contact hint) → **Return items**.
 5. **Move a claim:** from any stored claim (Drop-off, Pickup, Positions, Event detail) → **Move** → pick a free
-   position. *Needs the backend move endpoint (see below).*
+   position.
 6. **End of night:** close the event. Stored claims become unclaimed (returnable later); pending claims are deleted.
 
 ### Camera scanning
@@ -82,15 +82,10 @@ Scanning uses the device camera (`getUserMedia`), which works on `localhost` wit
 unavailable or denied, every scan screen has a manual code input as a fallback. Guest QR codes encode a token like
 `c_XXXXXXXXXXXXXXXXXXXXXX` — the app extracts it from scanned text or URLs.
 
-## The move endpoint (backend TODO)
+## Move claim
 
-The current API can store and collect claims but cannot move a stored claim to another position. The UI is fully
-wired for it and will show a friendly error until the endpoint exists. The contract to implement on the backend is in
-[docs/move-endpoint.md](docs/move-endpoint.md):
-
-```
-POST /api/v1/venue/claims/{claim_id}/move   body: {"positionId": "<uuid>"}
-```
+Moving a stored claim goes through `POST /api/v1/venue/claims/{claim_id}/move` (body `{"positionId": "<uuid>"}`).
+The semantics and error codes are documented in [docs/move-endpoint.md](docs/move-endpoint.md).
 
 ## Scripts
 
@@ -110,7 +105,7 @@ src/
 │   ├── client.ts       #   fetch wrapper: Clerk token, {error, message} envelope → ApiError
 │   ├── amulock.ts      #   typed endpoint map + QR token extraction
 │   └── queries.ts      #   TanStack Query hooks (venue, events, positions, claims, mutations)
-├── components/         # AppShell, QrScanner, PositionGrid/Picker, ClaimCard, modals, UI kit
+├── components/         # AppShell, ErrorBoundary, QrScanner, PositionGrid/Picker, ClaimCard, modals, UI kit
 └── pages/              # Dashboard, Drop-off, Pickup, Positions, Events, Event detail
 ```
 
@@ -121,7 +116,5 @@ src/
   Manual code entry always works.
 - **"No venue is linked to this account yet"** — the Clerk `user.created` webhook isn't configured or wasn't firing
   when you signed up. Set it up (see above), then sign out and back in.
-- **"Moving isn't available on your API yet"** — implement [docs/move-endpoint.md](docs/move-endpoint.md) on the
-  backend.
 - **Port conflict** — the dev server insists on port 5173 because the API's CORS allow-list contains exactly that
   origin.

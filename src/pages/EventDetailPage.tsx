@@ -1,14 +1,15 @@
 import { ChevronLeft, Inbox } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { isApiError } from '../api/client'
-import { useCloseEvent, useCollectClaim, useEvent, useEventClaims, useOpenEvent } from '../api/queries'
+import { useAllClaims, useCloseEvent, useCollectClaim, useDeleteEvent, useEvent, useOpenEvent } from '../api/queries'
 import type { Claim, ClaimStatus } from '../api/types'
 import { ClaimCard } from '../components/ClaimCard'
-import { MoveClaimModal, StoreClaimModal } from '../components/ClaimModals'
+import { MoveClaimModal, StoreClaimModal, claimActionError, claimActions } from '../components/ClaimModals'
 import { EventFormModal } from '../components/EventFormModal'
 import { Button, Card, ConfirmDialog, EmptyState, ErrorBanner, EventStatusBadge, LoadingPanel, PageHeader, Segmented, SuccessBanner } from '../components/ui'
 import { useI18n, type TextKey } from '../i18n'
+import { deleteEventErrorText, openEventErrorText } from '../messages'
 import { formatDateTime, useFlash } from '../utils'
 
 type StatusFilter = 'all' | ClaimStatus
@@ -21,6 +22,19 @@ const FILTERS: { value: StatusFilter; labelKey: TextKey }[] = [
   { value: 'unclaimed', labelKey: 'badge.statusUnclaimed' },
 ]
 
+const filterLabelKeys: Record<StatusFilter, TextKey> = {
+  all: 'badge.all',
+  pending: 'badge.statusPending',
+  stored: 'badge.statusStored',
+  collected: 'badge.statusCollected',
+  unclaimed: 'badge.statusUnclaimed',
+}
+
+// Interim scale guard: the queries below still fetch every claim (the queue and the
+// filter counts never truncate), but the rendered list shows at most RENDER_CAP rows —
+// a "Show all" button reveals the rest, and switching filters re-caps it.
+const RENDER_CAP = 50
+
 export function EventDetailPage() {
   const { eventId } = useParams<{ eventId: string }>()
   const eventQuery = useEvent(eventId, 15000)
@@ -28,13 +42,28 @@ export function EventDetailPage() {
   const isOpen = event?.status === 'open'
   const { t } = useI18n()
 
-  const claims = useEventClaims(eventId ?? null, { pollMs: isOpen ? 5000 : undefined })
+  // The pending queue (oldest first — staff work it top down) and the claim history
+  // (newest first) want opposite orders, so they are two queries; both fetch every
+  // page so the queue and the filter counts never silently truncate.
+  const claimsPollMs = isOpen ? 5000 : undefined
+  const queue = useAllClaims(
+    { eventId, status: 'pending', sortBy: 'createdAt', sortOrder: 'asc' },
+    { enabled: Boolean(eventId), pollMs: claimsPollMs },
+  )
+  const history = useAllClaims(
+    { eventId, sortBy: 'createdAt', sortOrder: 'desc' },
+    { enabled: Boolean(eventId), pollMs: claimsPollMs },
+  )
   const openEvent = useOpenEvent()
   const closeEvent = useCloseEvent()
+  const deleteEvent = useDeleteEvent()
+  const navigate = useNavigate()
 
   const [filter, setFilter] = useState<StatusFilter>('all')
+  const [showAll, setShowAll] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
   const [closeConfirm, setCloseConfirm] = useState(false)
+  const [deleteConfirm, setDeleteConfirm] = useState(false)
   const [storeTarget, setStoreTarget] = useState<Claim | null>(null)
   const [moveTarget, setMoveTarget] = useState<Claim | null>(null)
   const [collectTarget, setCollectTarget] = useState<Claim | null>(null)
@@ -42,20 +71,32 @@ export function EventDetailPage() {
 
   const [flash, setFlash] = useFlash()
 
-  const allClaims = claims.data ?? []
+  const pendingQueue = queue.data ?? []
+  const historyClaims = history.data ?? []
   const counts = useMemo(() => {
-    const result = { pending: 0, stored: 0, collected: 0, unclaimed: 0 }
-    for (const claim of allClaims) {
-      result[claim.status] += 1
+    // Pending comes from the queue query — the authoritative pending list.
+    const result = { pending: pendingQueue.length, stored: 0, collected: 0, unclaimed: 0 }
+    for (const claim of historyClaims) {
+      if (claim.status !== 'pending') result[claim.status] += 1
     }
     return result
-  }, [allClaims])
-  const shown = filter === 'all' ? allClaims : allClaims.filter((claim) => claim.status === filter)
+  }, [pendingQueue, historyClaims])
+  const shown =
+    filter === 'all'
+      ? historyClaims
+      : filter === 'pending'
+        ? pendingQueue
+        : historyClaims.filter((claim) => claim.status === filter)
+  const visibleClaims = showAll ? shown : shown.slice(0, RENDER_CAP)
+  const hiddenClaims = shown.length - visibleClaims.length
+
+  const claimsLoading = queue.isLoading || history.isLoading
+  const claimsError = history.isError ? history.error : queue.isError ? queue.error : null
 
   const filterOptions = FILTERS.map((option) => ({
     value: option.value,
     label: `${t(option.labelKey)} ${
-      option.value === 'all' ? allClaims.length : counts[option.value as ClaimStatus]
+      option.value === 'all' ? historyClaims.length : counts[option.value as ClaimStatus]
     }`,
   }))
 
@@ -83,6 +124,11 @@ export function EventDetailPage() {
       </div>
     )
   }
+
+  // Mirrors the API's rule; on the list page the claim count is unknown, so only drafts are
+  // offered there. `historyClaims` is every status of the event.
+  const deletable =
+    event.status === 'draft' || (event.status === 'closed' && history.isSuccess && historyClaims.length === 0)
 
   return (
     <div className="space-y-6">
@@ -125,19 +171,19 @@ export function EventDetailPage() {
                 {t('common.edit')}
               </Button>
             ) : null}
+            {deletable ? (
+              <Button variant="ghost" onClick={() => setDeleteConfirm(true)}>
+                {t('events.delete')}
+              </Button>
+            ) : null}
           </>
         }
       />
 
-      {flash ? <SuccessBanner message={flash} /> : null}
-      {openEvent.isError ? (
-        <ErrorBanner message={isApiError(openEvent.error) ? openEvent.error.message : t('err.openEvent')} />
-      ) : null}
-      {closeEvent.isError ? (
-        <ErrorBanner message={isApiError(closeEvent.error) ? closeEvent.error.message : t('err.closeEvent')} />
-      ) : null}
-      {claims.isError ? (
-        <ErrorBanner message={isApiError(claims.error) ? claims.error.message : t('err.loadClaims')} />
+      {flash ? <SuccessBanner message={flash} onDismiss={() => setFlash(null)} /> : null}
+      {openEvent.isError ? <ErrorBanner message={openEventErrorText(openEvent.error, t)} /> : null}
+      {claimsError ? (
+        <ErrorBanner message={isApiError(claimsError) ? claimsError.message : t('err.loadClaims')} />
       ) : null}
 
       {/* Claims */}
@@ -147,8 +193,8 @@ export function EventDetailPage() {
             <EventStatusBadge status={event.status} />
             <h2 className="text-lg font-bold text-basic">{t('eventDetail.claims')}</h2>
           </div>
-          <p className="text-xs font-medium text-basic/40">
-            {t('eventDetail.oldestFirst')}
+          <p className="text-xs font-medium text-basic/60">
+            {t(filter === 'pending' ? 'eventDetail.oldestFirst' : 'eventDetail.newestFirst')}
             {isOpen ? ` · ${t('eventDetail.refreshes')}` : ''}
           </p>
         </div>
@@ -156,23 +202,33 @@ export function EventDetailPage() {
           <Segmented
             ariaLabel={t('eventDetail.filterAria')}
             value={filter}
-            onChange={setFilter}
+            onChange={(value) => {
+              setFilter(value)
+              setShowAll(false)
+            }}
             options={filterOptions}
           />
         </div>
         <div className="mt-4 space-y-3">
-          {claims.isLoading ? <LoadingPanel label={t('eventDetail.loadingClaims')} /> : null}
-          {shown.map((claim) => (
+          {claimsLoading ? <LoadingPanel label={t('eventDetail.loadingClaims')} /> : null}
+          {visibleClaims.map((claim) => (
             <ClaimCard key={claim.id} claim={claim} actions={actionsFor(claim)} />
           ))}
-          {!claims.isLoading && shown.length === 0 ? (
+          {hiddenClaims > 0 ? (
+            <div className="flex justify-center">
+              <Button variant="outline" onClick={() => setShowAll(true)}>
+                {t('common.showAll', { n: shown.length })}
+              </Button>
+            </div>
+          ) : null}
+          {!claimsLoading && shown.length === 0 ? (
             <EmptyState
               icon={Inbox}
-              title={allClaims.length === 0 ? t('eventDetail.noClaimsTitle') : t('eventDetail.nothingHere')}
+              title={historyClaims.length === 0 ? t('eventDetail.noClaimsTitle') : t('eventDetail.nothingHere')}
               description={
-                allClaims.length === 0
+                historyClaims.length === 0
                   ? t('eventDetail.noClaimsBody')
-                  : t('eventDetail.noClaimsForFilter', { status: t(statusFilterKey(filter)) })
+                  : t('eventDetail.noClaimsForFilter', { status: t(filterLabelKeys[filter]) })
               }
             />
           ) : null}
@@ -200,10 +256,8 @@ export function EventDetailPage() {
         title={t('confirm.returnTitle')}
         message={t('confirm.returnMessage', { label: collectTarget?.position?.label ?? '—' })}
         confirmLabel={t('confirm.returnItems')}
+        error={collectClaim.isError ? claimActionError(collectClaim.error, t) : null}
       />
-      {collectClaim.isError ? (
-        <ErrorBanner message={isApiError(collectClaim.error) ? collectClaim.error.message : t('err.returnItems')} />
-      ) : null}
 
       <ConfirmDialog
         open={closeConfirm}
@@ -221,52 +275,39 @@ export function EventDetailPage() {
         title={t('confirm.closeTitle')}
         message={t('confirm.closeMessage')}
         confirmLabel={t('confirm.closeButton')}
+        error={closeEvent.isError ? (isApiError(closeEvent.error) ? closeEvent.error.message : t('err.closeEvent')) : null}
+      />
+
+      {/* On success the event no longer exists, so the page leaves its URL. */}
+      <ConfirmDialog
+        open={deleteConfirm}
+        onClose={() => {
+          setDeleteConfirm(false)
+          deleteEvent.reset()
+        }}
+        onConfirm={() =>
+          deleteEvent.mutate(event.id, {
+            onSuccess: () =>
+              navigate('/events', { state: { flash: t('flash.eventDeletedNamed', { name: event.name }) } }),
+          })
+        }
+        busy={deleteEvent.isPending}
+        danger
+        title={t('confirm.deleteEventTitle')}
+        message={t(event.status === 'draft' ? 'confirm.deleteEventDraft' : 'confirm.deleteEventClosed', {
+          name: event.name,
+        })}
+        confirmLabel={t('confirm.deleteButton')}
+        error={deleteEvent.isError ? deleteEventErrorText(deleteEvent.error, t) : null}
       />
     </div>
   )
 
-  function statusFilterKey(filter: StatusFilter): TextKey {
-    switch (filter) {
-      case 'pending':
-        return 'badge.statusPending'
-      case 'stored':
-        return 'badge.statusStored'
-      case 'collected':
-        return 'badge.statusCollected'
-      case 'unclaimed':
-        return 'badge.statusUnclaimed'
-      default:
-        return 'badge.all'
-    }
-  }
-
   function actionsFor(claim: Claim) {
-    if (claim.status === 'pending') {
-      return (
-        <Button size="sm" variant="outline" onClick={() => setStoreTarget(claim)}>
-          {t('common.store')}
-        </Button>
-      )
-    }
-    if (claim.status === 'stored') {
-      return (
-        <>
-          <Button size="sm" onClick={() => setCollectTarget(claim)}>
-            {t('confirm.returnItems')}
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => setMoveTarget(claim)}>
-            {t('common.move')}
-          </Button>
-        </>
-      )
-    }
-    if (claim.status === 'unclaimed') {
-      return (
-        <Button size="sm" onClick={() => setCollectTarget(claim)}>
-          {t('confirm.returnItems')}
-        </Button>
-      )
-    }
-    return null
+    return claimActions(claim, {
+      onStore: setStoreTarget,
+      onMove: setMoveTarget,
+      onCollect: setCollectTarget,
+    }, t)
   }
 }

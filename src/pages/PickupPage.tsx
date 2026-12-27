@@ -7,12 +7,12 @@ import { isApiError } from '../api/client'
 import { useCollectClaim, useCurrentEvent, useEvents } from '../api/queries'
 import type { Claim, ContactType, SearchClaimsInput } from '../api/types'
 import { ClaimCard } from '../components/ClaimCard'
-import { MoveClaimModal, StoreClaimModal, claimActionError } from '../components/ClaimModals'
+import { MoveClaimModal, StoreClaimModal, claimActionError, claimActions } from '../components/ClaimModals'
 import { QrScanner } from '../components/QrScanner'
 import { TokenInput } from '../components/TokenInput'
 import { Button, Card, ConfirmDialog, EmptyState, ErrorBanner, Field, Input, LoadingPanel, PageHeader, Segmented, SuccessBanner } from '../components/ui'
 import { useI18n } from '../i18n'
-import { formatDate, useFlash } from '../utils'
+import { formatDate, isValidContact, useFlash } from '../utils'
 
 type LookupFailure = 'not-found' | 'other'
 
@@ -65,7 +65,7 @@ export function PickupPage() {
           setLookupFailure('not-found')
         } else {
           setLookupFailure('other')
-          setLookupMessage(isApiError(error) ? error.message : t('dropoff.couldNotRead'))
+          setLookupMessage(isApiError(error) ? error.message : t('pickup.couldNotRead'))
         }
       },
     })
@@ -79,6 +79,15 @@ export function PickupPage() {
     setMoveTarget(null)
     setStoreTarget(null)
     lookup.reset()
+    search.reset()
+    setLastSearch(null)
+    collect.reset()
+  }
+
+  /** After a store/move from the search results: refresh the scanned claim and re-run the search. */
+  function handleClaimUpdated(updated: Claim) {
+    if (claim && claim.id === updated.id) setClaim(updated)
+    if (lastSearch) search.mutate(lastSearch)
   }
 
   function handleCollect() {
@@ -103,7 +112,7 @@ export function PickupPage() {
     <div className="space-y-6">
       <PageHeader title={t('pickup.title')} description={t('pickup.description')} />
 
-      {flash ? <SuccessBanner message={flash} /> : null}
+      {flash ? <SuccessBanner message={flash} onDismiss={() => setFlash(null)} /> : null}
       {current.isError ? (
         <ErrorBanner message={isApiError(current.error) ? current.error.message : t('err.loadCurrent')} />
       ) : null}
@@ -168,7 +177,7 @@ export function PickupPage() {
               claim={claim}
               eventLabel={eventLabelFor(claim)}
               footer={
-                <p className="mt-3 text-xs font-semibold text-basic/45">{t('pickup.collectedFooter')}</p>
+                <p className="mt-3 text-xs font-semibold text-basic/60">{t('pickup.collectedFooter')}</p>
               }
             />
           )}
@@ -215,7 +224,7 @@ export function PickupPage() {
           <div className="mt-5">
             {entryTab === 'scan' ? (
               <div>
-                <QrScanner active onCode={handleCode} />
+                <QrScanner onCode={handleCode} />
                 <TokenInput onSubmit={handleCode} busy={lookup.isPending} />
               </div>
             ) : (
@@ -244,7 +253,11 @@ export function PickupPage() {
                           key={result.id}
                           claim={result}
                           eventLabel={eventLabelFor(result)}
-                          actions={actionsForClaim(result)}
+                          actions={claimActions(result, {
+                            onStore: setStoreTarget,
+                            onMove: setMoveTarget,
+                            onCollect: setCollectTarget,
+                          }, t)}
                         />
                       ))}
                       {results.length === 0 ? (
@@ -268,8 +281,18 @@ export function PickupPage() {
         </Card>
       )}
 
-      <MoveClaimModal claim={moveTarget} open={Boolean(moveTarget)} onClose={() => setMoveTarget(null)} />
-      <StoreClaimModal claim={storeTarget} open={Boolean(storeTarget)} onClose={() => setStoreTarget(null)} />
+      <MoveClaimModal
+        claim={moveTarget}
+        open={Boolean(moveTarget)}
+        onClose={() => setMoveTarget(null)}
+        onSuccess={handleClaimUpdated}
+      />
+      <StoreClaimModal
+        claim={storeTarget}
+        open={Boolean(storeTarget)}
+        onClose={() => setStoreTarget(null)}
+        onSuccess={handleClaimUpdated}
+      />
       <ConfirmDialog
         open={Boolean(collectTarget)}
         onClose={() => setCollectTarget(null)}
@@ -278,40 +301,10 @@ export function PickupPage() {
         title={t('confirm.returnTitle')}
         message={t('confirm.returnMessage', { label: collectTarget?.position?.label ?? '—' })}
         confirmLabel={t('confirm.returnItems')}
+        error={collect.isError ? claimActionError(collect.error, t) : null}
       />
-      {collect.isError ? <ErrorBanner message={claimActionError(collect.error, t)} /> : null}
     </div>
   )
-
-  function actionsForClaim(target: Claim) {
-    if (target.status === 'stored') {
-      return (
-        <>
-          <Button size="sm" onClick={() => setCollectTarget(target)}>
-            {t('confirm.returnItems')}
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => setMoveTarget(target)}>
-            {t('common.move')}
-          </Button>
-        </>
-      )
-    }
-    if (target.status === 'unclaimed') {
-      return (
-        <Button size="sm" onClick={() => setCollectTarget(target)}>
-          {t('confirm.returnItems')}
-        </Button>
-      )
-    }
-    if (target.status === 'pending') {
-      return (
-        <Button size="sm" variant="outline" onClick={() => setStoreTarget(target)}>
-          {t('common.store')}
-        </Button>
-      )
-    }
-    return null
-  }
 }
 
 // ---------------------------------------------------------------- search form
@@ -332,8 +325,8 @@ function SearchClaimsForm({ eventId, busy, onSubmit }: SearchClaimsFormProps) {
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
     const trimmed = contact.trim()
-    if (trimmed.length < 3) {
-      setError(t('pickup.minChars'))
+    if (!isValidContact(contactType, trimmed)) {
+      setError(contactType === 'phone' ? t('dropoff.phoneInvalid') : t('dropoff.emailInvalid'))
       return
     }
     setError(null)
@@ -368,6 +361,7 @@ function SearchClaimsForm({ eventId, busy, onSubmit }: SearchClaimsFormProps) {
           placeholder={contactType === 'phone' ? '+30 69 123 45 67' : 'guest@example.com'}
           autoComplete="off"
           inputMode={contactType === 'phone' ? 'tel' : 'email'}
+          maxLength={254}
         />
       </Field>
       {eventId ? (
@@ -382,7 +376,7 @@ function SearchClaimsForm({ eventId, busy, onSubmit }: SearchClaimsFormProps) {
               { value: 'all', label: t('pickup.allEvents') },
             ]}
           />
-          <p className="mt-1.5 text-xs text-basic/45">
+          <p className="mt-1.5 text-xs text-basic/60">
             {scope === 'event' ? t('pickup.scopeEventHint') : t('pickup.scopeAllHint')}
           </p>
         </div>

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { setActiveLocale } from './utils'
 
 // ---------------------------------------------------------------- dictionary
@@ -17,6 +17,7 @@ const en = {
   'common.closeDialog': 'Close dialog',
   'common.confirm': 'Confirm',
   'common.cancel': 'Cancel',
+  'common.dismiss': 'Dismiss',
   'common.save': 'Save',
   'common.retry': 'Try again',
   'common.startOver': 'Start over',
@@ -28,6 +29,7 @@ const en = {
   'common.view': 'View',
   'common.store': 'Store',
   'common.anotherCode': 'Try another code',
+  'common.showAll': 'Show all {n}',
 
   // -- Navigation & shell
   'nav.dashboard': 'Dashboard',
@@ -36,10 +38,12 @@ const en = {
   'nav.positions': 'Positions',
   'nav.events': 'Events',
   'shell.console': 'Venue console',
-  'shell.venueFallback': 'Venue',
   'shell.live': 'Live · {name}',
   'shell.closed': 'Cloakroom closed',
+  'shell.statusLoading': 'Checking…',
   'shell.language': 'Language',
+  'shell.navMain': 'Main navigation',
+  'shell.navMobile': 'Bottom navigation',
   'shell.venueMissingTitle': 'No venue is linked to this account yet.',
   'shell.venueMissingBody':
     'Create the Clerk user.created webhook pointing at POST http://localhost:5000/api/v1/webhooks/clerk, then sign out and back in. See README.md for details.',
@@ -81,8 +85,6 @@ const en = {
   'modal.moveTitle': 'Move claim',
   'modal.moveButton': 'Move',
   'modal.moveIntro': 'Move the claim from {from} to another free position. The claim stays stored; nothing changes for the guest.',
-  'modal.moveUnavailable':
-    "Moving isn't available on your API yet. Add the move endpoint using the contract in docs/move-endpoint.md — this dialog will work right away after that.",
 
   // -- Generic errors
   'err.reachApi': 'Could not reach the Amulock API.',
@@ -101,6 +103,15 @@ const en = {
   'err.returnItems': 'Could not return the items.',
   'err.createClaim': 'Could not create the claim.',
   'err.createPositions': 'Could not create the positions.',
+  'err.updatePosition': 'Could not update the position.',
+  'err.eventCantDelete': 'This event can’t be deleted — close it first, or return its remaining items.',
+  'err.eventNotFound': 'This event no longer exists.',
+  'err.deleteEvent': 'Could not delete the event.',
+
+  // -- Error boundary
+  'error.title': 'Something went wrong',
+  'error.body': 'This screen ran into an unexpected error. Reload the page to carry on.',
+  'error.reload': 'Reload page',
 
   // -- Flash messages
   'flash.venueRenamed': 'Venue renamed — guests will see the new name.',
@@ -108,6 +119,7 @@ const en = {
   'flash.eventIsLive': 'Event is live.',
   'flash.eventClosedNamed': '“{name}” closed. Stored claims are now unclaimed.',
   'flash.eventClosed': 'Event closed. Stored claims are now unclaimed and can still be returned at pickup.',
+  'flash.eventDeletedNamed': '“{name}” deleted.',
   'flash.itemsReturned': 'Items returned — {label} is free again.',
   'flash.activated': '{label} activated.',
   'flash.deactivated': '{label} deactivated.',
@@ -120,6 +132,10 @@ const en = {
   'confirm.returnTitle': 'Return the items?',
   'confirm.returnMessage': 'This hands the items at {label} back to the guest and frees the position.',
   'confirm.returnItems': 'Return items',
+  'confirm.deleteEventTitle': 'Delete this event?',
+  'confirm.deleteEventDraft': '“{name}” is deleted for good. It was never opened, so no claims are affected.',
+  'confirm.deleteEventClosed': '“{name}” is deleted for good. It holds no claims, so nothing else is affected.',
+  'confirm.deleteButton': 'Delete event',
 
   // -- Dashboard
   'dash.title': 'Dashboard',
@@ -130,21 +146,36 @@ const en = {
   'dash.closedBody': 'Open an event to start accepting items at drop-off.',
   'dash.openName': 'Open “{name}”',
   'dash.noDrafts': 'No draft events — create a new one on the Events page.',
-  'dash.venue': 'Venue',
   'dash.rename': 'Rename',
-  'dash.venueQr': 'Venue QR',
   'dash.nameYourVenue': 'Name your venue — it’s shown to guests on their claim screen.',
   'dash.setupTitle': 'Set up your venue',
   'dash.step1Label': 'Positions created',
   'dash.step1Action': 'Add positions',
   'dash.step2Label': 'First event created',
   'dash.step2Action': 'Create event',
-  'dash.step3Label': 'Event open',
+  'dash.step3Label': 'First event opened',
   'dash.step3Action': 'Open an event',
-  'dash.recentEvents': 'Recent events',
-  'dash.viewAll': 'View all →',
-  'dash.noEvents': 'No events yet.',
   'dash.freePositions': 'Free positions',
+  'dash.leftBehindTitle': 'Left behind',
+  'dash.leftBehindOne': '1 item is still in the cloakroom from a past event.',
+  'dash.leftBehindMany': '{count} items are still in the cloakroom from past events.',
+  'dash.leftBehindLink': 'Find a guest at pickup →',
+  'dash.queueTitle': 'Waiting at the counter',
+  'dash.queueEmpty': 'No one is waiting.',
+  'dash.queueSince': 'Waiting since {when}',
+  'dash.queueAll': 'All claims →',
+  'dash.occupancyTitle': 'Occupancy',
+  'dash.occupancyTaken': '{occupied} of {total} positions taken',
+  'dash.occupancyFull': 'Cloakroom is full — no free positions.',
+  'dash.openGrid': 'Open grid →',
+  'dash.plusMore': '+{n} more',
+
+  // -- Account
+  'account.title': 'Manage account',
+  'account.yourDetails': 'Your details',
+  'account.signOut': 'Sign out',
+  'account.noEmail': 'No email on file',
+  'account.venueFallback': 'Venue',
 
   // -- Drop-off
   'dropoff.title': 'Drop-off',
@@ -163,7 +194,7 @@ const en = {
   'dropoff.alreadyCollected': 'Already collected at {when}.',
   'dropoff.noClaimTitle': 'No claim behind this code',
   'dropoff.noClaimBody':
-    'The guest creates their claim by scanning your venue QR (Dashboard → Venue QR) with their phone. If they have no signal or working phone, create the claim here at the counter instead.',
+    'The guest creates their claim by scanning your venue QR (Account → Your QR code) with their phone. If they have no signal or working phone, create the claim here at the counter instead.',
   'dropoff.createAtCounter': 'Create claim at counter',
   'dropoff.couldNotRead': 'Could not read the code.',
   'dropoff.entryAria': 'How the guest arrives',
@@ -179,10 +210,11 @@ const en = {
     'For guests with no signal or working phone: create the claim here, store it like any other, and find the guest by this contact at pickup.',
   'dropoff.guestPhone': 'Guest phone',
   'dropoff.guestEmail': 'Guest email',
-  'dropoff.phoneInvalid': 'Enter a valid phone number, e.g. +30 69 123 45 67.',
+  'dropoff.phoneInvalid': 'Enter the phone number in international format, e.g. +30 69 123 45 67.',
   'dropoff.emailInvalid': 'Enter a valid email address.',
   'dropoff.note': 'Note',
   'dropoff.noteHint': 'Optional — one line about the items, e.g. “black jacket + red scarf”.',
+  'dropoff.notePlaceholder': 'e.g. black jacket + red scarf',
   'dropoff.storage': 'Storage',
   'dropoff.storeNow': 'Store now',
   'dropoff.leavePending': 'Leave pending',
@@ -201,6 +233,7 @@ const en = {
   'pickup.pendingNotice': 'Not stored yet — there is nothing to return. Store the items at drop-off first.',
   'pickup.collectedFooter': 'Already collected — the guest picked up their items earlier.',
   'pickup.couldNotReadTitle': 'Could not read the code',
+  'pickup.couldNotRead': 'Could not read the code.',
   'pickup.noClaimBody': 'If the guest has no signal or working phone, search for their claim by phone or email instead.',
   'pickup.searchByContact': 'Search by phone or email',
   'pickup.findClaim': 'Find the claim',
@@ -218,7 +251,6 @@ const en = {
   'pickup.scopeEventHint': 'Only claims from the open event.',
   'pickup.scopeAllHint': 'Every event of your venue — useful for items left behind after closing.',
   'pickup.findClaims': 'Find claims',
-  'pickup.minChars': 'Enter at least 3 characters.',
   'pickup.anotherEvent': 'Another event',
   'pickup.goToDropoff': 'Go to drop-off',
 
@@ -233,6 +265,7 @@ const en = {
   'events.starts': 'Starts {when}',
   'events.open': 'Open',
   'events.close': 'Close',
+  'events.delete': 'Delete',
 
   // -- Event detail
   'eventDetail.title': 'Event',
@@ -242,6 +275,7 @@ const en = {
   'eventDetail.closeEvent': 'Close event',
   'eventDetail.claims': 'Claims',
   'eventDetail.oldestFirst': 'Oldest first',
+  'eventDetail.newestFirst': 'Newest first',
   'eventDetail.refreshes': 'refreshes every few seconds',
   'eventDetail.filterAria': 'Filter claims by status',
   'eventDetail.noClaimsTitle': 'No claims yet',
@@ -300,7 +334,6 @@ const en = {
   'grid.cellOccupied': '{label} — occupied',
   'grid.cellFree': '{label} — free',
   'grid.cellInactive': '{label} — inactive',
-  'grid.ariaOccupied': '{label}, occupied',
 
   // -- Position picker
   'picker.selectedPosition': 'Position: {label}',
@@ -310,9 +343,9 @@ const en = {
   'picker.tapHint': 'Tap a free position to choose it. Tap it again to go back to next-free.',
 
   // -- QR scanner / token input
-  'qr.paused': 'Camera paused',
   'qr.hint': 'Hold the guest’s QR code steady inside the frame.',
   'qr.switchCamera': 'Switch camera',
+  'qr.retryCamera': 'Retry camera',
   'qr.cameraDenied': 'Camera access was denied. Allow camera access for this site, or type the code below.',
   'qr.cameraNotFound': 'No camera was found on this device. Type the code below instead.',
   'qr.cameraFailed': 'The camera could not start. Type the code below instead.',
@@ -321,12 +354,14 @@ const en = {
   'token.invalid': 'That does not look like an Amulock code. Codes start with c_ or v_ and are 24 characters long.',
   'token.lookUp': 'Look up',
 
-  // -- Venue QR modal
-  'venueQr.title': 'Venue QR code',
+  // -- Venue QR card
+  'venueQr.title': 'Your QR code',
   'venueQr.description':
     'Guests scan this QR with their phone to open Amulock and create their claim before drop-off. Print it and keep it visible at the entrance.',
-  'venueQr.copyToken': 'Copy venue token',
+  'venueQr.copyUrl': 'Copy venue link',
   'venueQr.download': 'Download PNG',
+  'venueQr.scanTitle': 'Scan with your phone',
+  'venueQr.scanBody': 'Get your cloakroom ticket — no app needed.',
 
   // -- Event form modal
   'eventForm.editTitle': 'Edit event',
@@ -336,10 +371,70 @@ const en = {
   'eventForm.nameError': 'Give the event a name (1–120 characters).',
   'eventForm.startsAt': 'Starts at',
   'eventForm.startsAtHint': 'When the cloakroom starts accepting items.',
+  'eventForm.startsAtError': 'Pick a valid start time.',
   'eventForm.offerText': 'Offer text',
   'eventForm.offerHint': 'Optional — shown to guests on the venue and claim screens, e.g. a drinks offer.',
   'eventForm.offerPlaceholder': 'e.g. Show this for 10% off cocktails',
   'eventForm.saveChanges': 'Save changes',
+
+  // -- Landing page (public /)
+  'landing.headerCta': 'Get started',
+  'landing.heroEyebrow': 'Don’t leave anything behind!',
+  'landing.heroTitle': 'Run your cloakroom without the paper tickets.',
+  'landing.heroSub':
+    'Guests scan your venue QR and register right on their phone — no app to install. Drop-off and pickup are a scan each, and every claim carries a contact for the things people leave behind.',
+  'landing.heroPrimary': 'Start your venue',
+  'landing.heroSecondary': 'Sign in',
+  'landing.howTitle': 'How it works',
+  'landing.howSubtitle': 'From the first coat to the last — three scans, no paper.',
+  'landing.step1Title': 'Guests claim their ticket',
+  'landing.step1Body':
+    'They scan the venue QR and leave their phone or email on their own phone — no app to install. They instantly get a personal QR ticket to show at the counter.',
+  'landing.step2Title': 'You scan at drop-off',
+  'landing.step2Body':
+    'Scan the guest’s ticket and the items go to a free position. An optional note rides along — “black jacket + red scarf”.',
+  'landing.step3Title': 'Scan again at pickup',
+  'landing.step3Body':
+    'One scan hands the items back and frees the position. Something left behind? The claim’s contact is how you reach the guest.',
+  'landing.featuresTitle': 'Made for the whole night',
+  'landing.featuresSubtitle': 'Everything the counter needs, in one console.',
+  'landing.featureOccupancyTitle': 'Live occupancy',
+  'landing.featureOccupancyBody':
+    'Zones and positions update live while an event is open — see at a glance how full the cloakroom is.',
+  'landing.featureOfflineTitle': 'No-signal guests welcome',
+  'landing.featureOfflineBody':
+    'Create the claim at the counter and find the guest by phone or email at pickup — nobody waits because their phone has no signal.',
+  'landing.featureEventsTitle': 'Events, open to close',
+  'landing.featureEventsBody':
+    'Open the cloakroom when the night starts, close it when it ends. Items left behind stay returnable.',
+  'landing.featureNotesTitle': 'Claim notes',
+  'landing.featureNotesBody':
+    'A one-line note on every claim — “black jacket + red scarf” — so anyone at the counter knows what’s hanging where.',
+  'landing.featureMoveTitle': 'Move claims',
+  'landing.featureMoveBody':
+    'Re-hang an item at another position in one tap — the claim moves, nothing changes for the guest.',
+  'landing.featureQrTitle': 'Printable venue QR',
+  'landing.featureQrBody':
+    'One QR at the entrance. Print it, keep it visible, and every guest is one scan away from their ticket.',
+  'landing.featurePrivacyTitle': 'Guest privacy',
+  'landing.featurePrivacyBody':
+    'Guests’ details are used only to notify them if something is left behind. No app, no accounts, no tracking.',
+  'landing.consoleTitle': 'One console for the whole night',
+  'landing.consoleSubtitle':
+    'Drop-off, pickup and everything in between on one screen — live from the first coat to the last.',
+  'landing.consoleBullet1': 'A live pill tells you at a glance whether the cloakroom is open.',
+  'landing.consoleBullet2': 'The position grid shows free and occupied spots in real time.',
+  'landing.consoleBullet3': 'Claims, notes and statuses are always a glance away.',
+  'landing.ctaTitle': 'Open your cloakroom with Amulock tonight.',
+  'landing.ctaBody':
+    'Create your venue, add your positions, open your first event — you are minutes away from the first scan.',
+  'landing.footerTagline': 'The digital cloakroom for venues and their guests.',
+  'landing.footerCopyright': '© {year} Amulock. All rights reserved.',
+  'landing.ticketWelcome': 'Welcome to The Old Post!',
+  'landing.ticketTitle': 'You’re all set!',
+  'landing.ticketText': 'Show this code at the counter.',
+  'landing.mockLive': 'Live · Saturday night',
+  'landing.mockNote': 'Black jacket + red scarf',
 }
 
 /** Greek must cover every English key — a missing string fails typecheck. */
@@ -349,6 +444,7 @@ const el: Record<keyof typeof en, string> = {
   'common.closeDialog': 'Κλείσιμο παραθύρου',
   'common.confirm': 'Επιβεβαίωση',
   'common.cancel': 'Ακύρωση',
+  'common.dismiss': 'Απόκρυψη',
   'common.save': 'Αποθήκευση',
   'common.retry': 'Δοκίμασε ξανά',
   'common.startOver': 'Ξεκίνα από την αρχή',
@@ -360,6 +456,7 @@ const el: Record<keyof typeof en, string> = {
   'common.view': 'Προβολή',
   'common.store': 'Αποθήκευση',
   'common.anotherCode': 'Δοκίμασε άλλον κωδικό',
+  'common.showAll': 'Εμφάνιση όλων ({n})',
 
   // -- Navigation & shell
   'nav.dashboard': 'Επισκόπηση',
@@ -368,10 +465,12 @@ const el: Record<keyof typeof en, string> = {
   'nav.positions': 'Θέσεις',
   'nav.events': 'Εκδηλώσεις',
   'shell.console': 'Κονσόλα διαχείρισης',
-  'shell.venueFallback': 'Χώρος',
   'shell.live': 'Σε λειτουργία · {name}',
-  'shell.closed': 'Η φρεριέ είναι κλειστή',
+  'shell.closed': 'Η γκαρνταρόμπα είναι κλειστή',
+  'shell.statusLoading': 'Έλεγχος…',
   'shell.language': 'Γλώσσα',
+  'shell.navMain': 'Κύρια πλοήγηση',
+  'shell.navMobile': 'Κάτω πλοήγηση',
   'shell.venueMissingTitle': 'Δεν έχει συνδεθεί χώρος με αυτόν τον λογαριασμό ακόμα.',
   'shell.venueMissingBody':
     'Δημιούργησε το webhook user.created του Clerk να δείχνει στο POST http://localhost:5000/api/v1/webhooks/clerk και μετά αποσυνδέσου και συνδέσου ξανά. Δες το README.md για λεπτομέρειες.',
@@ -401,7 +500,7 @@ const el: Record<keyof typeof en, string> = {
   'claimErrors.fallback': 'Κάτι πήγε στραβά. Δοκίμασε ξανά.',
   'claimErrors.positionOccupied': 'Η θέση μόλις καταλήφθηκε — διάλεξε άλλη.',
   'claimErrors.noFreePosition': 'Δεν έχουν μείνει ελεύθερες θέσεις.',
-  'claimErrors.eventNotOpen': 'Η φρεριέ δεν είναι ανοιχτή αυτή τη στιγμή.',
+  'claimErrors.eventNotOpen': 'Η γκαρνταρόμπα δεν είναι ανοιχτή αυτή τη στιγμή.',
   'claimErrors.claimWrongState': 'Το δελτίο δεν είναι στη σωστή κατάσταση για αυτή την ενέργεια — ανανέωσε και δοκίμασε ξανά.',
   'claimErrors.claimNotFound': 'Αυτό το δελτίο δεν υπάρχει πια — ανανέωσε τη λίστα.',
   'claimErrors.positionNotFound': 'Αυτή η θέση δεν υπάρχει πια — ανανέωσε τη λίστα.',
@@ -413,8 +512,6 @@ const el: Record<keyof typeof en, string> = {
   'modal.moveTitle': 'Μετακίνηση δελτίου',
   'modal.moveButton': 'Μετακίνηση',
   'modal.moveIntro': 'Μετακίνησε το δελτίο από τη θέση {from} σε άλλη ελεύθερη θέση. Το δελτίο μένει αποθηκευμένο· τίποτα δεν αλλάζει για τον επισκέπτη.',
-  'modal.moveUnavailable':
-    'Η μετακίνηση δεν είναι διαθέσιμη στο API σου ακόμα. Πρόσθεσε το endpoint μετακίνησης σύμφωνα με το docs/move-endpoint.md — αυτό το παράθυρο θα δουλέψει αμέσως μετά.',
 
   // -- Generic errors
   'err.reachApi': 'Δεν ήταν δυνατή η επικοινωνία με το API του Amulock.',
@@ -433,6 +530,15 @@ const el: Record<keyof typeof en, string> = {
   'err.returnItems': 'Δεν ήταν δυνατή η επιστροφή των αντικειμένων.',
   'err.createClaim': 'Δεν ήταν δυνατή η δημιουργία του δελτίου.',
   'err.createPositions': 'Δεν ήταν δυνατή η δημιουργία των θέσεων.',
+  'err.updatePosition': 'Δεν ήταν δυνατή η ενημέρωση της θέσης.',
+  'err.eventCantDelete': 'Αυτή η εκδήλωση δεν μπορεί να διαγραφεί — κλείσε την πρώτα ή επιστρέψε τα αντικείμενα που απομένουν.',
+  'err.eventNotFound': 'Αυτή η εκδήλωση δεν υπάρχει πια.',
+  'err.deleteEvent': 'Δεν ήταν δυνατή η διαγραφή της εκδήλωσης.',
+
+  // -- Error boundary
+  'error.title': 'Προέκυψε σφάλμα',
+  'error.body': 'Αυτή η οθόνα αντιμετώπισε ένα απροσδόκητο σφάλμα. Ανανέωσε τη σελίδα για να συνεχίσεις.',
+  'error.reload': 'Ανανέωση σελίδας',
 
   // -- Flash messages
   'flash.venueRenamed': 'Ο χώρος μετονομάστηκε — οι επισκέπτες θα βλέπουν το νέο όνομα.',
@@ -440,6 +546,7 @@ const el: Record<keyof typeof en, string> = {
   'flash.eventIsLive': 'Η εκδήλωση είναι ζωντανή.',
   'flash.eventClosedNamed': '«{name}» έκλεισε. Τα αποθηκευμένα δελτία είναι τώρα ξεχασμένα.',
   'flash.eventClosed': 'Η εκδήλωση έκλεισε. Τα αποθηκευμένα δελτία είναι τώρα ξεχασμένα και μπορούν ακόμα να επιστραφούν στην παραλαβή.',
+  'flash.eventDeletedNamed': 'Το «{name}» διαγράφηκε.',
   'flash.itemsReturned': 'Τα αντικείμενα επιστράφηκαν — η θέση {label} είναι πάλι ελεύθερη.',
   'flash.activated': 'Η θέση {label} ενεργοποιήθηκε.',
   'flash.deactivated': 'Η θέση {label} απενεργοποιήθηκε.',
@@ -447,36 +554,55 @@ const el: Record<keyof typeof en, string> = {
   // -- Confirm dialogs
   'confirm.closeTitle': 'Κλείσιμο της εκδήλωσης;',
   'confirm.closeMessage':
-    'Το κλείσιμο τερματίζει τη φρεριέ για αυτή την εκδήλωση. Τα αποθηκευμένα δελτία μένουν ως ξεχασμένα — τα αντικείμενα μπορούν ακόμα να επιστραφούν αργότερα στην παραλαβή. Τα δελτία σε αναμονή διαγράφονται.',
+    'Το κλείσιμο τερματίζει τη γκαρνταρόμπα για αυτή την εκδήλωση. Τα αποθηκευμένα δελτία μένουν ως ξεχασμένα — τα αντικείμενα μπορούν ακόμα να επιστραφούν αργότερα στην παραλαβή. Τα δελτία σε αναμονή διαγράφονται.',
   'confirm.closeButton': 'Κλείσιμο εκδήλωσης',
   'confirm.returnTitle': 'Επιστροφή των αντικειμένων;',
   'confirm.returnMessage': 'Τα αντικείμενα της θέσης {label} επιστρέφονται στον επισκέπτη και η θέση απελευθερώνεται.',
   'confirm.returnItems': 'Επιστροφή αντικειμένων',
+  'confirm.deleteEventTitle': 'Διαγραφή αυτής της εκδήλωσης;',
+  'confirm.deleteEventDraft': 'Το «{name}» διαγράφεται οριστικά. Δεν άνοιξε ποτέ, οπότε δεν επηρεάζονται δελτία.',
+  'confirm.deleteEventClosed': 'Το «{name}» διαγράφεται οριστικά. Δεν έχει δελτία, οπότε τίποτα άλλο δεν επηρεάζεται.',
+  'confirm.deleteButton': 'Διαγραφή εκδήλωσης',
 
   // -- Dashboard
   'dash.title': 'Επισκόπηση',
-  'dash.description': 'Ζωντανή εικόνα της φρεριές σου.',
+  'dash.description': 'Ζωντανή εικόνα της γκαρνταρόμπας σου.',
   'dash.loadingVenue': 'Φόρτωση του χώρου σου…',
   'dash.openSince': 'Ανοιχτή από {when}',
-  'dash.closedTitle': 'Η φρεριέ είναι κλειστή',
+  'dash.closedTitle': 'Η γκαρνταρόμπα είναι κλειστή',
   'dash.closedBody': 'Άνοιξε μια εκδήλωση για να αρχίσεις να δέχεσαι αντικείμενα στην κατάθεση.',
   'dash.openName': 'Άνοιξε «{name}»',
   'dash.noDrafts': 'Δεν υπάρχουν πρόχειρες εκδηλώσεις — δημιούργησε νέα στη σελίδα Εκδηλώσεις.',
-  'dash.venue': 'Χώρος',
   'dash.rename': 'Μετονομασία',
-  'dash.venueQr': 'QR χώρου',
   'dash.nameYourVenue': 'Δώσε όνομα στον χώρο σου — το βλέπουν οι επισκέπτες στην οθόνη του δελτίου τους.',
   'dash.setupTitle': 'Ρύθμισε τον χώρο σου',
   'dash.step1Label': 'Δημιουργήθηκαν θέσεις',
   'dash.step1Action': 'Προσθήκη θέσεων',
   'dash.step2Label': 'Δημιουργήθηκε η πρώτη εκδήλωση',
   'dash.step2Action': 'Δημιουργία εκδήλωσης',
-  'dash.step3Label': 'Ανοιχτή εκδήλωση',
+  'dash.step3Label': 'Άνοιξε η πρώτη εκδήλωση',
   'dash.step3Action': 'Άνοιγμα εκδήλωσης',
-  'dash.recentEvents': 'Πρόσφατες εκδηλώσεις',
-  'dash.viewAll': 'Δες όλες →',
-  'dash.noEvents': 'Δεν υπάρχουν εκδηλώσεις ακόμα.',
   'dash.freePositions': 'Ελεύθερες θέσεις',
+  'dash.leftBehindTitle': 'Ξεχασμένα',
+  'dash.leftBehindOne': '1 αντικείμενο βρίσκεται ακόμα στη γκαρνταρόμπα από προηγούμενη εκδήλωση.',
+  'dash.leftBehindMany': '{count} αντικείμενα βρίσκονται ακόμα στη γκαρνταρόμπα από προηγούμενες εκδηλώσεις.',
+  'dash.leftBehindLink': 'Βρες έναν επισκέπτη στην παραλαβή →',
+  'dash.queueTitle': 'Σε αναμονή στον πάγκο',
+  'dash.queueEmpty': 'Δεν περιμένει κανείς.',
+  'dash.queueSince': 'Σε αναμονή από {when}',
+  'dash.queueAll': 'Όλα τα δελτία →',
+  'dash.occupancyTitle': 'Πληρότητα',
+  'dash.occupancyTaken': '{occupied} από {total} θέσεις κατειλημμένες',
+  'dash.occupancyFull': 'Η γκαρνταρόμπα είναι γεμάτη — δεν υπάρχουν ελεύθερες θέσεις.',
+  'dash.openGrid': 'Άνοιγμα πλέγματος →',
+  'dash.plusMore': '+{n} ακόμα',
+
+  // -- Account
+  'account.title': 'Διαχείριση λογαριασμού',
+  'account.yourDetails': 'Τα στοιχεία σου',
+  'account.signOut': 'Αποσύνδεση',
+  'account.noEmail': 'Χωρίς email',
+  'account.venueFallback': 'Χώρος',
 
   // -- Drop-off
   'dropoff.title': 'Κατάθεση',
@@ -495,7 +621,7 @@ const el: Record<keyof typeof en, string> = {
   'dropoff.alreadyCollected': 'Έχει ήδη παραληφθεί {when}.',
   'dropoff.noClaimTitle': 'Δεν υπάρχει δελτίο πίσω από αυτόν τον κωδικό',
   'dropoff.noClaimBody':
-    'Ο επισκέπτης δημιουργεί το δελτίο του σκανάροντας το QR του χώρου σου (Επισκόπηση → QR χώρου) με το κινητό του. Αν δεν έχει σήμα ή λειτουργούν κινητό, δημιούργησε το δελτίο εδώ στον πάγκο.',
+    'Ο επισκέπτης δημιουργεί το δελτίο του σκανάροντας το QR του χώρου σου (Λογαριασμός → Ο QR κώδικός σου) με το κινητό του. Αν δεν έχει σήμα ή λειτουργούν κινητό, δημιούργησε το δελτίο εδώ στον πάγκο.',
   'dropoff.createAtCounter': 'Δημιουργία δελτίου στον πάγκο',
   'dropoff.couldNotRead': 'Δεν ήταν δυνατή η ανάγνωση του κωδικού.',
   'dropoff.entryAria': 'Πώς φτάνει ο επισκέπτης',
@@ -511,10 +637,11 @@ const el: Record<keyof typeof en, string> = {
     'Για επισκέπτες χωρίς σήμα ή λειτουργούν κινητό: δημιούργησε το δελτίο εδώ, αποθήκευσέ το σαν οποιοδήποτε άλλο και βρες τον επισκέπτη από αυτό το στοιχείο στην παραλαβή.',
   'dropoff.guestPhone': 'Κινητό επισκέπτη',
   'dropoff.guestEmail': 'Email επισκέπτη',
-  'dropoff.phoneInvalid': 'Συμπλήρωσε έγκυρο αριθμό τηλεφώνου, π.χ. +30 69 123 45 67.',
+  'dropoff.phoneInvalid': 'Συμπλήρωσε τον αριθμό σε διεθνή μορφή, π.χ. +30 69 123 45 67.',
   'dropoff.emailInvalid': 'Συμπλήρωσε έγκυρη διεύθυνση email.',
   'dropoff.note': 'Σημείωση',
   'dropoff.noteHint': 'Προαιρετικό — μία γραμμή για τα αντικείμενα, π.χ. «μαύρο μπουφάν + κόκκινο κασκόλ».',
+  'dropoff.notePlaceholder': 'π.χ. μαύρο μπουφάν + κόκκινο κασκόλ',
   'dropoff.storage': 'Αποθήκευση',
   'dropoff.storeNow': 'Αποθήκευση τώρα',
   'dropoff.leavePending': 'Να μείνει σε αναμονή',
@@ -532,6 +659,7 @@ const el: Record<keyof typeof en, string> = {
   'pickup.pendingNotice': 'Δεν έχει αποθηκευτεί — δεν υπάρχει κάτι προς επιστροφή. Αποθήκευσε πρώτα τα αντικείμενα στην κατάθεση.',
   'pickup.collectedFooter': 'Έχει ήδη παραληφθεί — ο επισκέπτης παρέλαβε τα αντικείμενά του νωρίτερα.',
   'pickup.couldNotReadTitle': 'Δεν ήταν δυνατή η ανάγνωση του κωδικού',
+  'pickup.couldNotRead': 'Δεν ήταν δυνατή η ανάγνωση του κωδικού.',
   'pickup.noClaimBody': 'Αν ο επισκέπτης δεν έχει σήμα ή λειτουργούν κινητό, ψάξε το δελτίο του από κινητό ή email.',
   'pickup.searchByContact': 'Αναζήτηση από κινητό ή email',
   'pickup.findClaim': 'Εύρεση δελτίου',
@@ -549,21 +677,21 @@ const el: Record<keyof typeof en, string> = {
   'pickup.scopeEventHint': 'Μόνο δελτία της ανοιχτής εκδήλωσης.',
   'pickup.scopeAllHint': 'Όλες οι εκδηλώσεις του χώρου σου — χρήσιμο για αντικείμενα που ξέμειναν μετά το κλείσιμο.',
   'pickup.findClaims': 'Αναζήτηση δελτίων',
-  'pickup.minChars': 'Συμπλήρωσε τουλάχιστον 3 χαρακτήρες.',
   'pickup.anotherEvent': 'Άλλη εκδήλωση',
   'pickup.goToDropoff': 'Πήγαινε στην κατάθεση',
 
   // -- Events
   'events.title': 'Εκδηλώσεις',
-  'events.description': 'Δημιούργησε εκδηλώσεις και άνοιξε τη φρεριέ για τη βραδιά.',
+  'events.description': 'Δημιούργησε εκδηλώσεις και άνοιξε τη γκαρνταρόμπα για τη βραδιά.',
   'events.newEvent': 'Νέα εκδήλωση',
   'events.noEventsTitle': 'Δεν υπάρχουν εκδηλώσεις ακόμα',
-  'events.noEventsBody': 'Δημιούργησε την πρώτη σου εκδήλωση και άνοιξέ τη όταν ξεκινήσει η φρεριέ.',
+  'events.noEventsBody': 'Δημιούργησε την πρώτη σου εκδήλωση και άνοιξέ τη όταν ξεκινήσει η γκαρνταρόμπα.',
   'events.createEvent': 'Δημιουργία εκδήλωσης',
   'events.loadingEvents': 'Φόρτωση εκδηλώσεων…',
   'events.starts': 'Αρχίζει {when}',
   'events.open': 'Άνοιγμα',
   'events.close': 'Κλείσιμο',
+  'events.delete': 'Διαγραφή',
 
   // -- Event detail
   'eventDetail.title': 'Εκδήλωση',
@@ -573,6 +701,7 @@ const el: Record<keyof typeof en, string> = {
   'eventDetail.closeEvent': 'Κλείσιμο εκδήλωσης',
   'eventDetail.claims': 'Δελτία',
   'eventDetail.oldestFirst': 'Παλαιότερα πρώτα',
+  'eventDetail.newestFirst': 'Νεότερα πρώτα',
   'eventDetail.refreshes': 'ανανεώνεται κάθε λίγα δευτερόλεπτα',
   'eventDetail.filterAria': 'Φιλτράρισμα δελτίων κατά κατάσταση',
   'eventDetail.noClaimsTitle': 'Δεν υπάρχουν δελτία ακόμα',
@@ -629,7 +758,6 @@ const el: Record<keyof typeof en, string> = {
   'grid.cellOccupied': '{label} — κατειλημμένη',
   'grid.cellFree': '{label} — ελεύθερη',
   'grid.cellInactive': '{label} — ανενεργή',
-  'grid.ariaOccupied': '{label}, κατειλημμένη',
 
   // -- Position picker
   'picker.selectedPosition': 'Θέση: {label}',
@@ -639,9 +767,9 @@ const el: Record<keyof typeof en, string> = {
   'picker.tapHint': 'Πάτα μια ελεύθερη θέση για να τη διαλέξεις. Πάτα την ξανά για να γυρίσεις στην επόμενη ελεύθερη.',
 
   // -- QR scanner / token input
-  'qr.paused': 'Η κάμερα είναι σε παύση',
   'qr.hint': 'Κράτα σταθερό το QR του επισκέπτη μέσα στο πλαίσιο.',
   'qr.switchCamera': 'Αλλαγή κάμερας',
+  'qr.retryCamera': 'Επανάληψη κάμερας',
   'qr.cameraDenied': 'Δεν δόθηκε πρόσβαση στην κάμερα. Επίτρεψε την πρόσβαση για αυτό το site ή πληκτρολόγησε τον κωδικό παρακάτω.',
   'qr.cameraNotFound': 'Δεν βρέθηκε κάμερα σε αυτή τη συσκευή. Πληκτρολόγησε τον κωδικό παρακάτω.',
   'qr.cameraFailed': 'Η κάμερα δεν μπόρεσε να ξεκινήσει. Πληκτρολόγησε τον κωδικό παρακάτω.',
@@ -650,12 +778,14 @@ const el: Record<keyof typeof en, string> = {
   'token.invalid': 'Αυτό δεν μοιάζει με κωδικό Amulock. Οι κωδικοί ξεκινούν με c_ ή v_ και έχουν 24 χαρακτήρες.',
   'token.lookUp': 'Αναζήτηση',
 
-  // -- Venue QR modal
-  'venueQr.title': 'QR κώδικας χώρου',
+  // -- Venue QR card
+  'venueQr.title': 'Ο QR κώδικός σου',
   'venueQr.description':
     'Οι επισκέπτες σκανάρουν αυτό το QR με το κινητό τους για να ανοίξουν το Amulock και να δημιουργήσουν το δελτίο τους πριν την κατάθεση. Τύπωσέ το και κράτα το ορατό στην είσοδο.',
-  'venueQr.copyToken': 'Αντιγραφή token χώρου',
+  'venueQr.copyUrl': 'Αντιγραφή συνδέσμου χώρου',
   'venueQr.download': 'Λήψη PNG',
+  'venueQr.scanTitle': 'Σκάναρε με το κινητό σου',
+  'venueQr.scanBody': 'Πάρε το δελτίο της γκαρνταρόμπας σου — χωρίς εφαρμογή.',
 
   // -- Event form modal
   'eventForm.editTitle': 'Επεξεργασία εκδήλωσης',
@@ -664,11 +794,71 @@ const el: Record<keyof typeof en, string> = {
   'eventForm.namePlaceholder': 'π.χ. Σαββατόβραδο live',
   'eventForm.nameError': 'Δώσε όνομα στην εκδήλωση (1–120 χαρακτήρες).',
   'eventForm.startsAt': 'Αρχίζει',
-  'eventForm.startsAtHint': 'Πότε αρχίζει η φρεριέ να δέχεται αντικείμενα.',
+  'eventForm.startsAtHint': 'Πότε αρχίζει η γκαρνταρόμπα να δέχεται αντικείμενα.',
+  'eventForm.startsAtError': 'Διάλεξε έγκυρη ώρα έναρξης.',
   'eventForm.offerText': 'Κείμενο προσφοράς',
   'eventForm.offerHint': 'Προαιρετικό — εμφανίζεται στους επισκέπτες στις οθόνες χώρου και δελτίου, π.χ. προσφορά ποτών.',
   'eventForm.offerPlaceholder': 'π.χ. Δείξε το για 10% έκπτωση στα cocktails',
   'eventForm.saveChanges': 'Αποθήκευση αλλαγών',
+
+  // -- Landing page (public /)
+  'landing.headerCta': 'Ξεκίνα',
+  'landing.heroEyebrow': 'Μην ξεχνάς τίποτα πίσω!',
+  'landing.heroTitle': 'Διαχειρίσου τη γκαρνταρόμπα σου χωρίς χάρτινα δελτία.',
+  'landing.heroSub':
+    'Οι επισκέπτες σκανάρουν το QR του χώρου και δηλώνουν στοιχεία από το κινητό τους — χωρίς εγκατάσταση εφαρμογής. Κατάθεση και παραλαβή γίνονται με ένα σκαν, και κάθε δελτίο κουβαλά τρόπο να βρεις όποιον ξέχασε κάτι.',
+  'landing.heroPrimary': 'Δημιούργησε τον χώρο σου',
+  'landing.heroSecondary': 'Σύνδεση',
+  'landing.howTitle': 'Πώς δουλεύει',
+  'landing.howSubtitle': 'Από το πρώτο παλτό έως το τελευταίο — τρία σκαναρίσματα, καθόλου χαρτί.',
+  'landing.step1Title': 'Ο επισκέπτης παίρνει το δελτίο του',
+  'landing.step1Body':
+    'Σκανάρει το QR του χώρου και αφήνει κινητό ή email από το δικό του τηλέφωνο — χωρίς εγκατάσταση. Παίρνει αμέσως το προσωπικό του QR δελτίο να το δείξει στον πάγκο.',
+  'landing.step2Title': 'Εσύ σκανάρεις στην κατάθεση',
+  'landing.step2Body':
+    'Σκάναρε το δελτίο και τα αντικείμενα πάνε σε ελεύθερη θέση, με προαιρετική σημείωση — «μαύρο μπουφάν + κόκκινο κασκόλ».',
+  'landing.step3Title': 'Σκανάρεις ξανά στην παραλαβή',
+  'landing.step3Body':
+    'Ένα σκαν επιστρέφει τα αντικείμενα και απελευθερώνει τη θέση. Ξέμεινε κάτι; Το στοιχείο επικοινωνίας του δελτίου είναι ο τρόπος να βρεις τον επισκέπτη.',
+  'landing.featuresTitle': 'Φτιαγμένο για όλη τη βραδιά',
+  'landing.featuresSubtitle': 'Ό,τι χρειάζεται ο πάγκος, σε μία κονσόλα.',
+  'landing.featureOccupancyTitle': 'Ζωντανή πληρότητα',
+  'landing.featureOccupancyBody':
+    'Ζώνες και θέσεις ενημερώνονται ζωντανά όσο είναι ανοιχτή μια εκδήλωση — βλέπεις με μια ματιά πόσο γεμάτη είναι η γκαρνταρόμπα.',
+  'landing.featureOfflineTitle': 'Και επισκέπτες χωρίς σήμα',
+  'landing.featureOfflineBody':
+    'Δημιούργησε το δελτίο στον πάγκο και βρες τον επισκέπτη από κινητό ή email στην παραλαβή — κανείς δεν περιμένει επειδή δεν έχει σήμα.',
+  'landing.featureEventsTitle': 'Εκδηλώσεις, από άνοιγμα σε κλείσιμο',
+  'landing.featureEventsBody':
+    'Άνοιξε τη γκαρνταρόμπα όταν ξεκινά η βραδιά και κλείσε την όταν τελειώνει. Όσα ξεχαστούν μένουν επιστρέψιμα.',
+  'landing.featureNotesTitle': 'Σημειώσεις δελτίων',
+  'landing.featureNotesBody':
+    'Μία γραμμή σημείωσης σε κάθε δελτίο — «μαύρο μπουφάν + κόκκινο κασκόλ» — ώστε όποιος είναι στον πάγκο να ξέρει τι κρέμεται πού.',
+  'landing.featureMoveTitle': 'Μετακίνηση δελτίων',
+  'landing.featureMoveBody':
+    'Ξανακρέμασε ένα αντικείμενο σε άλλη θέση με ένα πάτημα — το δελτίο μετακινείται, τίποτα δεν αλλάζει για τον επισκέπτη.',
+  'landing.featureQrTitle': 'Εκτυπώσιμο QR χώρου',
+  'landing.featureQrBody':
+    'Ένα QR για την είσοδο. Τύπωσέ το, κράτα το ορατό, και κάθε επισκέπτης απέχει ένα σκαν από το δελτίο του.',
+  'landing.featurePrivacyTitle': 'Ιδιωτικότητα επισκεπτών',
+  'landing.featurePrivacyBody':
+    'Τα στοιχεία των επισκεπτών χρησιμοποιούνται μόνο για ειδοποίηση αν κάτι ξεχαστεί. Χωρίς εφαρμογή, χωρίς λογαριασμούς, χωρίς παρακολούθηση.',
+  'landing.consoleTitle': 'Μία κονσόλα για όλη τη βραδιά',
+  'landing.consoleSubtitle':
+    'Κατάθεση, παραλαβή και ό,τι βρίσκεται μεταξύ τους σε μία οθόνη — ζωντανά από το πρώτο παλτό έως το τελευταίο.',
+  'landing.consoleBullet1': 'Το ζωντανό σήμα δείχνει με μια ματιά αν η γκαρνταρόμπα είναι ανοιχτή.',
+  'landing.consoleBullet2': 'Το πλέγμα θέσεων δείχνει ελεύθερες και κατειλημμένες θέσεις σε πραγματικό χρόνο.',
+  'landing.consoleBullet3': 'Δελτία, σημειώσεις και καταστάσεις, πάντα με μια ματιά.',
+  'landing.ctaTitle': 'Άνοιξε τη γκαρνταρόμπα σου με το Amulock απόψε.',
+  'landing.ctaBody':
+    'Δημιούργησε τον χώρο σου, πρόσθεσε τις θέσεις σου, άνοιξε την πρώτη σου εκδήλωση — είσαι λεπτά μακριά από το πρώτο σκαν.',
+  'landing.footerTagline': 'Η ψηφιακή γκαρνταρόμπα για χώρους και τους επισκέπτες τους.',
+  'landing.footerCopyright': '© {year} Amulock. Με επιφύλαξη παντός δικαιώματος.',
+  'landing.ticketWelcome': 'Καλώς ορίσατε στο The Old Post!',
+  'landing.ticketTitle': 'Όλα έτοιμα!',
+  'landing.ticketText': 'Δείξε αυτόν τον κωδικό στον πάγκο.',
+  'landing.mockLive': 'Ζωντανή · Σαββατόβραδο',
+  'landing.mockNote': 'Μαύρο μπουφάν + κόκκινο κασκόλ',
 }
 
 const TEXT = { en, el }
@@ -746,19 +936,46 @@ export function useI18n(): I18nContextValue {
 
 // ---------------------------------------------------------------- toggle
 
-/** EL/EN pill toggle in the guest app's `seg--lang` style (ΕΛ · EN). */
-export function LangToggle() {
+/** EL/EN pill toggle in the guest app's `seg--lang` style (ΕΛ · EN).
+ *  Same radiogroup semantics as `Segmented` (roving tabindex, arrow keys wrap). */
+export function LangToggle({ onDark = false }: { onDark?: boolean }) {
   const { lang, setLang, t } = useI18n()
+  const activeClasses = onDark ? 'bg-gold text-basic' : 'bg-basic text-cream'
+  const inactiveClasses = onDark ? 'text-cream/60 hover:text-gold' : 'text-basic/60 hover:text-basic'
+  const options = ['el', 'en'] as const
+  const buttonRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const selected = options.findIndex((option) => option === lang)
+
+  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    let next: number | null = null
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (selected + 1) % options.length
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (selected - 1 + options.length) % options.length
+    else if (event.key === 'Home') next = 0
+    else if (event.key === 'End') next = options.length - 1
+    if (next === null) return
+    event.preventDefault()
+    setLang(options[next]!)
+    buttonRefs.current[next]?.focus()
+  }
+
   return (
-    <div role="group" aria-label={t('shell.language')} className="flex gap-1 rounded-full bg-basic/10 p-1">
-      {(['el', 'en'] as const).map((option) => (
+    <div
+      role="radiogroup"
+      aria-label={t('shell.language')}
+      onKeyDown={handleKeyDown}
+      className={`flex gap-1 rounded-full p-1 ${onDark ? 'bg-surface' : 'bg-basic/10'}`}
+    >
+      {options.map((option, index) => (
         <button
           key={option}
+          ref={(el) => { buttonRefs.current[index] = el }}
           type="button"
-          aria-pressed={lang === option}
+          role="radio"
+          aria-checked={lang === option}
+          tabIndex={lang === option ? 0 : -1}
           onClick={() => setLang(option)}
           className={`rounded-full px-3 py-1 text-xs font-bold uppercase transition ${
-            lang === option ? 'bg-basic text-cream' : 'text-basic/60 hover:text-basic'
+            lang === option ? activeClasses : inactiveClasses
           }`}
         >
           {option === 'el' ? 'ΕΛ' : 'EN'}

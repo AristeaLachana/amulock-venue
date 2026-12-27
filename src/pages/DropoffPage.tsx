@@ -13,7 +13,7 @@ import { QrScanner } from '../components/QrScanner'
 import { TokenInput } from '../components/TokenInput'
 import { Button, Card, ConfirmDialog, ErrorBanner, Field, Input, LoadingPanel, PageHeader, Segmented, SuccessBanner, Textarea } from '../components/ui'
 import { useI18n } from '../i18n'
-import { formatDateTime, useFlash } from '../utils'
+import { formatDateTime, isValidContact, useFlash } from '../utils'
 
 type LookupFailure = 'not-found' | 'other'
 
@@ -76,6 +76,7 @@ export function DropoffPage() {
     lookup.reset()
     store.reset()
     collect.reset()
+    createClaim.reset()
   }
 
   function handleStore() {
@@ -126,7 +127,7 @@ export function DropoffPage() {
     <div className="space-y-6">
       <PageHeader title={t('dropoff.title')} description={t('dropoff.description')} />
 
-      {flash ? <SuccessBanner message={flash} /> : null}
+      {flash ? <SuccessBanner message={flash} onDismiss={() => setFlash(null)} /> : null}
       {current.isError ? (
         <ErrorBanner message={isApiError(current.error) ? current.error.message : t('err.loadCurrent')} />
       ) : null}
@@ -212,7 +213,7 @@ export function DropoffPage() {
                     <Button variant="outline" onClick={() => setMoveOpen(true)}>
                       {t('common.move')}
                     </Button>
-                    <Button variant="secondary" onClick={() => setCollectConfirm(true)}>
+                    <Button onClick={() => setCollectConfirm(true)}>
                       {t('dropoff.returnItemsNow')}
                     </Button>
                   </>
@@ -229,15 +230,18 @@ export function DropoffPage() {
                 actions={<Button onClick={() => setCollectConfirm(true)}>{t('dropoff.returnItemsNow')}</Button>}
               />
             </>
-          ) : (
+          ) : claim.status === 'collected' ? (
             <ClaimCard
               claim={claim}
               footer={
-                <p className="mt-3 text-xs font-semibold text-basic/45">
+                <p className="mt-3 text-xs font-semibold text-basic/60">
                   {t('dropoff.alreadyCollected', { when: formatDateTime(claim.collectedAt) })}
                 </p>
               }
             />
+          ) : (
+            // Pending claim from another event — the banner above explains it.
+            <ClaimCard claim={claim} />
           )}
         </Card>
       ) : lookup.isPending ? (
@@ -290,7 +294,7 @@ export function DropoffPage() {
           <div className="mt-5">
             {entryTab === 'scan' ? (
               <div>
-                <QrScanner active onCode={handleCode} />
+                <QrScanner onCode={handleCode} />
                 <TokenInput onSubmit={handleCode} busy={lookup.isPending} />
               </div>
             ) : (
@@ -325,7 +329,12 @@ export function DropoffPage() {
         </Card>
       )}
 
-      <MoveClaimModal claim={claim} open={moveOpen} onClose={() => setMoveOpen(false)} />
+      <MoveClaimModal
+        claim={claim}
+        open={moveOpen}
+        onClose={() => setMoveOpen(false)}
+        onSuccess={setClaim}
+      />
       <ConfirmDialog
         open={collectConfirm}
         onClose={() => setCollectConfirm(false)}
@@ -334,8 +343,8 @@ export function DropoffPage() {
         title={t('dropoff.returnTitle')}
         message={t('dropoff.returnMessage', { label: claim?.position?.label ?? '—' })}
         confirmLabel={t('confirm.returnItems')}
+        error={collect.isError ? claimActionError(collect.error, t) : null}
       />
-      {collect.isError ? <ErrorBanner message={claimActionError(collect.error, t)} /> : null}
     </div>
   )
 }
@@ -363,11 +372,7 @@ function ManualClaimForm({ positions, occupiedBy, freeCount, busy, error, onSubm
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
     const trimmed = contact.trim()
-    const invalid =
-      contactType === 'phone'
-        ? !/^[+()\-.\s\d]{3,254}$/.test(trimmed)
-        : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)
-    if (invalid) {
+    if (!isValidContact(contactType, trimmed)) {
       setContactError(contactType === 'phone' ? t('dropoff.phoneInvalid') : t('dropoff.emailInvalid'))
       return
     }
@@ -409,6 +414,7 @@ function ManualClaimForm({ positions, occupiedBy, freeCount, busy, error, onSubm
           placeholder={contactType === 'phone' ? '+30 69 123 45 67' : 'guest@example.com'}
           autoComplete="off"
           inputMode={contactType === 'phone' ? 'tel' : 'email'}
+          maxLength={254}
           autoFocus
         />
       </Field>
@@ -417,7 +423,7 @@ function ManualClaimForm({ positions, occupiedBy, freeCount, busy, error, onSubm
           value={note}
           onChange={(e) => setNote(e.target.value)}
           maxLength={500}
-          placeholder="black jacket + red scarf"
+          placeholder={t('dropoff.notePlaceholder')}
         />
       </Field>
       <div>
@@ -431,7 +437,7 @@ function ManualClaimForm({ positions, occupiedBy, freeCount, busy, error, onSubm
             { value: 'pending', label: t('dropoff.leavePending') },
           ]}
         />
-        <p className="mt-1.5 text-xs text-basic/45">
+        <p className="mt-1.5 text-xs text-basic/60">
           {storeNow ? t('dropoff.storeNowHint') : t('dropoff.leavePendingHint')}
         </p>
       </div>

@@ -22,17 +22,22 @@ export function EventFormModal({ open, onClose, event }: EventFormModalProps) {
   const [startsAt, setStartsAt] = useState('')
   const [offerText, setOfferText] = useState('')
   const [nameError, setNameError] = useState<string | null>(null)
+  const [startsAtError, setStartsAtError] = useState<string | null>(null)
 
+  // Reset on open (and when switching to a different event) — but NOT on every
+  // `event` prop identity change: callers pass a live-polled query object, and
+  // resetting mid-edit would wipe the user's input.
   useEffect(() => {
     if (!open) return
     setName(event?.name ?? '')
     setStartsAt(event ? toDatetimeLocal(new Date(event.startsAt)) : toDatetimeLocal())
     setOfferText(event?.offerText ?? '')
     setNameError(null)
+    setStartsAtError(null)
     create.reset()
     update.reset()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset form when the dialog opens
-  }, [open, event])
+  }, [open, event?.id])
 
   const busy = create.isPending || update.isPending
   const mutationError = create.isError ? create.error : update.isError ? update.error : null
@@ -40,7 +45,6 @@ export function EventFormModal({ open, onClose, event }: EventFormModalProps) {
   function eventErrorText(error: unknown): string {
     if (!isApiError(error)) return t('claimErrors.fallback')
     if (error.code === 'EventWrongStateError') return t('err.eventClosedEdit')
-    if (error.code === 'ValidationError') return error.message
     return error.message
   }
 
@@ -58,9 +62,17 @@ export function EventFormModal({ open, onClose, event }: EventFormModalProps) {
       return
     }
     setNameError(null)
+    // A cleared datetime-local input is an invalid date — guard before it
+    // reaches the API (and before Date#toISOString would throw on it).
+    const startsAtIso = fromDatetimeLocal(startsAt)
+    if (!startsAtIso) {
+      setStartsAtError(t('eventForm.startsAtError'))
+      return
+    }
+    setStartsAtError(null)
     const input = {
       name: trimmedName,
-      startsAt: fromDatetimeLocal(startsAt),
+      startsAt: startsAtIso,
       offerText: offerText.trim() || null,
     }
     if (event) {
@@ -82,8 +94,16 @@ export function EventFormModal({ open, onClose, event }: EventFormModalProps) {
             autoFocus
           />
         </Field>
-        <Field label={t('eventForm.startsAt')} hint={t('eventForm.startsAtHint')}>
-          <Input type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
+        <Field label={t('eventForm.startsAt')} hint={t('eventForm.startsAtHint')} error={startsAtError}>
+          <Input
+            type="datetime-local"
+            value={startsAt}
+            onChange={(e) => {
+              setStartsAt(e.target.value)
+              setStartsAtError(null)
+            }}
+            required
+          />
         </Field>
         <Field label={t('eventForm.offerText')} hint={t('eventForm.offerHint')}>
           <Textarea

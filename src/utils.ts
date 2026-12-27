@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { ContactType } from './api/types'
 
 /**
  * Locale used by the date/time helpers below. Kept in sync with the UI
@@ -39,9 +40,10 @@ export function toDatetimeLocal(date = new Date()): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
-/** Parse a `datetime-local` input value into an ISO string for the API. */
-export function fromDatetimeLocal(value: string): string {
-  return new Date(value).toISOString()
+/** Parse a `datetime-local` input value into an ISO string; null when empty or invalid. */
+export function fromDatetimeLocal(value: string): string | null {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? null : date.toISOString()
 }
 
 /** A short-lived status message that clears itself after a few seconds. */
@@ -53,4 +55,20 @@ export function useFlash(timeoutMs = 4000) {
     return () => clearTimeout(timer)
   }, [message, timeoutMs])
   return [message, setMessage] as const
+}
+
+/**
+ * Same rule as the API's contact normalization (amulock-api, app/utils/contact.py):
+ * a phone must be international once spaces, dots, dashes and parentheses are ignored
+ * and a `00` prefix counts as `+`; an email is trimmed and lowercased. A contact that
+ * fails here can't be stored or matched by the API, so check before sending.
+ */
+export function isValidContact(contactType: ContactType, value: string): boolean {
+  if (contactType === 'phone') {
+    let phone = value.replace(/[\s().-]/g, '')
+    if (phone.startsWith('00')) phone = `+${phone.slice(2)}`
+    return /^\+[1-9]\d{7,14}$/.test(phone)
+  }
+  const email = value.trim().toLowerCase()
+  return email.length <= 254 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)
 }

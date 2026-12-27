@@ -4,6 +4,8 @@ export type ContactType = 'phone' | 'email'
 export type ClaimStatus = 'pending' | 'stored' | 'collected' | 'unclaimed'
 export type ClaimSource = 'guest' | 'staff'
 export type EventStatus = 'draft' | 'open' | 'closed'
+export type SortBy = 'createdAt' | 'storedAt' | 'collectedAt'
+export type SortOrder = 'asc' | 'desc'
 
 export interface Position {
   id: string
@@ -33,6 +35,12 @@ export interface Event {
   closedAt: string | null
 }
 
+/** Query params for GET /api/v1/venue/events. */
+export interface EventListParams {
+  page: number
+  pageSize: number
+}
+
 export interface Claim {
   id: string
   eventId: string
@@ -46,6 +54,18 @@ export interface Claim {
   createdAt: string
   storedAt: string | null
   collectedAt: string | null
+}
+
+/** Query params for GET /api/v1/venue/claims (query aliases are camelCase). */
+export interface ClaimListParams {
+  /** Omit to list claims across every event of the venue. */
+  eventId?: string
+  status?: ClaimStatus
+  source?: ClaimSource
+  page: number
+  pageSize: number
+  sortBy: SortBy
+  sortOrder: SortOrder
 }
 
 export interface CreateEventInput {

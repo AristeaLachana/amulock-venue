@@ -14,6 +14,10 @@
   --color-cream: #f4f1ea;
   --color-error: #ff9b8a;
 
+  /* Text-opacity convention: meta text floor is /60 (WCAG AA 4.5:1 on the paper
+   * background). /30–/50 opacity is reserved for disabled controls, decorative
+   * icons (3:1 graphics threshold), and aria-hidden decoration. */
+
   --font-sans: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
 
@@ -53,6 +57,12 @@ body {
 /* Match the guest app: no card entrance animation when motion is reduced. */
 @media (prefers-reduced-motion: reduce) {
   .animate-card-in {
+    animation: none;
+  }
+
+  /* Tailwind's pulse/spin utilities are motion too — calm them down as well. */
+  .animate-pulse,
+  .animate-spin {
     animation: none;
   }
 }
