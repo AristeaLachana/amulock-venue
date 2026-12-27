@@ -358,7 +358,7 @@ const en = {
   'venueQr.title': 'Your QR code',
   'venueQr.description':
     'Guests scan this QR with their phone to open Amulock and create their claim before drop-off. Print it and keep it visible at the entrance.',
-  'venueQr.copyToken': 'Copy venue token',
+  'venueQr.copyUrl': 'Copy venue link',
   'venueQr.download': 'Download PNG',
   'venueQr.scanTitle': 'Scan with your phone',
   'venueQr.scanBody': 'Get your cloakroom ticket — no app needed.',
@@ -782,7 +782,7 @@ const el: Record<keyof typeof en, string> = {
   'venueQr.title': 'Ο QR κώδικός σου',
   'venueQr.description':
     'Οι επισκέπτες σκανάρουν αυτό το QR με το κινητό τους για να ανοίξουν το Amulock και να δημιουργήσουν το δελτίο τους πριν την κατάθεση. Τύπωσέ το και κράτα το ορατό στην είσοδο.',
-  'venueQr.copyToken': 'Αντιγραφή token χώρου',
+  'venueQr.copyUrl': 'Αντιγραφή συνδέσμου χώρου',
   'venueQr.download': 'Λήψη PNG',
   'venueQr.scanTitle': 'Σκάναρε με το κινητό σου',
   'venueQr.scanBody': 'Πάρε το δελτίο της γκαρνταρόμπας σου — χωρίς εφαρμογή.',

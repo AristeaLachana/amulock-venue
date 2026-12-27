@@ -4,7 +4,7 @@
  * Pure presentation — no data fetching, everything is `aria-hidden` so screen
  * readers skip it. The ticket QR is real, though: it encodes the deployed
  * guest app URL, so it is scannable (it just opens the unbranded start screen
- * without a `?counter=` venue token).
+ * without a `/venue/<token>` venue token).
  */
 import { QRCodeSVG } from 'qrcode.react'
 import { GUEST_APP_URL } from '../../guest-app'

@@ -4,7 +4,7 @@ import { QRCodeCanvas } from 'qrcode.react'
 import { isApiError } from '../api/client'
 import { useUpdateVenueName } from '../api/queries'
 import type { Venue } from '../api/types'
-import { GUEST_APP_URL } from '../guest-app'
+import { guestVenueUrl } from '../guest-app'
 import { useI18n } from '../i18n'
 import { Button, ErrorBanner, Input } from './ui'
 
@@ -214,7 +214,7 @@ export function VenueQr({ venue }: VenueQrProps) {
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [editing, setEditing] = useState(false)
   const [nameDraft, setNameDraft] = useState('')
-  const qrUrl = `${GUEST_APP_URL}?counter=${encodeURIComponent(venue.venueToken)}`
+  const qrUrl = guestVenueUrl(venue.venueToken)
 
   // Never leave a pending "copied" reset behind if the page unmounts.
   useEffect(() => () => {
@@ -223,12 +223,12 @@ export function VenueQr({ venue }: VenueQrProps) {
 
   async function handleCopy() {
     try {
-      await navigator.clipboard.writeText(venue.venueToken)
+      await navigator.clipboard.writeText(qrUrl)
       setCopied(true)
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
       copyTimerRef.current = setTimeout(() => setCopied(false), 1500)
     } catch {
-      // Clipboard unavailable — the token is also shown as text.
+      // Clipboard unavailable — the URL is also shown as text.
     }
   }
 
@@ -326,7 +326,7 @@ export function VenueQr({ venue }: VenueQrProps) {
           type="button"
           onClick={handleCopy}
           className="rounded-md p-1.5 text-cream/60 transition hover:bg-white/10 hover:text-cream"
-          aria-label={t('venueQr.copyToken')}
+          aria-label={t('venueQr.copyUrl')}
         >
           {copied ? <Check className="size-4 text-emerald-400" /> : <Copy className="size-4" />}
         </button>
