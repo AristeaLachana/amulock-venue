@@ -21,6 +21,11 @@
   --font-sans: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
 
+  /* Masthead face for the venue name in the top bar. Serif display face chosen for
+   * its real Greek subset — Playfair Display has none, so Greek venue names would
+   * fall back to Manrope mid-word. */
+  --font-display: "Noto Serif Display", Georgia, serif;
+
   --radius-card: 24px;
   --radius-control: 14px;
 

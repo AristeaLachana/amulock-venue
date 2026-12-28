@@ -141,7 +141,7 @@ export function Modal({ open, onClose, title, children, wide = false }: ModalPro
       <div
         ref={panelRef}
         tabIndex={-1}
-        className={`relative max-h-[92vh] w-full overflow-y-auto rounded-t-card border border-gold/50 bg-white/70 text-basic shadow-card focus:outline-none sm:rounded-card ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}
+        className={`relative max-h-[92vh] supports-[height:100dvh]:max-h-[92dvh] w-full overflow-y-auto rounded-t-card border border-gold/50 bg-white/70 text-basic shadow-card focus:outline-none sm:rounded-card ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}
       >
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-gold/30 bg-white/80 px-5 py-4 backdrop-blur">
           <h2 id={titleId} className="text-base font-bold text-basic">{title}</h2>

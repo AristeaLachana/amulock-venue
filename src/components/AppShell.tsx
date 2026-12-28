@@ -2,7 +2,7 @@ import { useUser } from '@clerk/react'
 import { CalendarDays, LayoutDashboard, LayoutGrid, PackageCheck, PackagePlus } from 'lucide-react'
 import { Suspense, useEffect, useRef } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom'
-import { useCurrentEvent, useVenue } from '../api/queries'
+import { useVenue } from '../api/queries'
 import { LangToggle, useI18n, type TextKey } from '../i18n'
 import { ErrorBoundary, PageErrorFallback } from './ErrorBoundary'
 import { LoadingPanel } from './ui'
@@ -15,9 +15,50 @@ const NAV: { to: string; labelKey: TextKey; icon: typeof LayoutDashboard; end: b
   { to: '/events', labelKey: 'nav.events', icon: CalendarDays, end: false },
 ]
 
+type ShellNavVariant = 'inline' | 'tabs'
+
+// One NAV list, two shapes: "inline" renders the header pills (today's xl
+// styles, now unconditional — that variant only renders from xl up), "tabs" the
+// bottom bar's icon-over-label tabs. Both keep the color-only active state
+// (text-gold) and a gold focus ring so keyboard and touch read the same.
+const shellNavItemClasses: Record<ShellNavVariant, { base: string; active: string; inactive: string }> = {
+  inline: {
+    base: 'flex flex-row items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60',
+    active: 'text-gold bg-gold/15',
+    inactive: 'text-cream/60 hover:text-cream hover:bg-white/5',
+  },
+  tabs: {
+    base: 'flex flex-1 flex-col items-center justify-center gap-0.5 min-w-0 rounded-xl px-1 py-1.5 text-[11px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60',
+    active: 'text-gold',
+    inactive: 'text-cream/60 hover:text-cream',
+  },
+}
+
+/** The five NAV items — the single source behind the shell's two nav variants:
+ *  "inline" pills in the header from xl up, "tabs" in the fixed bottom bar
+ *  below xl (icon over label, one line even with the long Greek labels). */
+function ShellNav({ variant }: { variant: ShellNavVariant }) {
+  const { t } = useI18n()
+  const classes = shellNavItemClasses[variant]
+  return (
+    <>
+      {NAV.map((item) => (
+        <NavLink
+          key={item.to}
+          to={item.to}
+          end={item.end}
+          className={({ isActive }) => `${classes.base} ${isActive ? classes.active : classes.inactive}`}
+        >
+          <item.icon className="size-5 shrink-0" />
+          <span className="max-w-full truncate">{t(item.labelKey)}</span>
+        </NavLink>
+      ))}
+    </>
+  )
+}
+
 export function AppShell() {
   const venue = useVenue()
-  const current = useCurrentEvent(12000)
   const location = useLocation()
   const navigationType = useNavigationType()
   // Latest navigation type for the scroll effect below, read at effect time so a
@@ -32,151 +73,88 @@ export function AppShell() {
   }, [location.pathname])
   const { t } = useI18n()
   const { isLoaded: userLoaded, user } = useUser()
-  const venueName = venue.data?.name
   const venueMissing = venue.isSuccess && venue.data === null
 
   return (
-    <div className="min-h-screen bg-cream">
-      {/* Sidebar (desktop) */}
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col bg-basic xl:flex">
-        <div className="flex items-center gap-3 px-5 py-5">
-          <img src="/logo-mark.png" alt="" className="h-10 w-auto" />
-          <div className="min-w-0">
-            <p className="text-base font-extrabold leading-tight tracking-wide text-gold">Amulock</p>
-            <p className="text-xs font-medium text-cream/60">{t('shell.console')}</p>
-          </div>
-        </div>
-        <nav aria-label={t('shell.navMain')} className="flex-1 space-y-1 px-3">
-          {NAV.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) =>
-                `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
-                  isActive ? 'bg-gold/15 text-gold' : 'text-cream/60 hover:bg-white/5 hover:text-cream'
-                }`
-              }
-            >
-              <item.icon className="size-5 shrink-0" />
-              {t(item.labelKey)}
-            </NavLink>
-          ))}
-        </nav>
-        <div className="border-t border-cream/10 px-3 py-4">
-          {/* Account entry — replaces Clerk's UserButton; sign-out lives on /account. */}
-          <NavLink
-            to="/account"
-            end
-            className={({ isActive }) =>
-              `flex items-center gap-3 rounded-xl px-3 py-2.5 transition ${
-                isActive ? 'bg-gold/15 text-gold' : 'text-cream/60 hover:bg-white/5 hover:text-cream'
-              }`
-            }
-          >
-            {userLoaded && user ? (
-              <>
-                <img src={user.imageUrl} alt="" className="size-9 shrink-0 rounded-full" />
-                {/* Clerk users carry no name — the email is the account identity. */}
-                <span className="min-w-0 truncate text-sm font-semibold">
-                  {user.primaryEmailAddress?.emailAddress ?? t('account.noEmail')}
-                </span>
-              </>
-            ) : (
-              <>
-                <span className="size-9 shrink-0 animate-pulse rounded-full bg-cream/15" />
-                <span className="min-w-0 text-sm font-semibold">…</span>
-              </>
-            )}
-          </NavLink>
-        </div>
-      </aside>
+    <div className="flex min-h-screen flex-col bg-cream">
+      {/* The console chrome, in two shapes — the landing header's dark chrome,
+          so the public site and the console read as one product. Below xl it is
+          a slim brand + language/account row on top and the nav lives in the
+          fixed bottom tab bar (the <nav> after <main>); from xl up the nav
+          joins the first row as inline pills. xl rather than lg: the longer
+          Greek labels would collide with the brand lockup around 1024px, so the
+          inline nav waits for the wider breakpoint. The bottom bar must stay a
+          sibling of this header, never a child: backdrop-blur turns the header
+          into a containing block for fixed-position descendants, which would
+          pin a nested bar to the header's box instead of the viewport. */}
+      <header className="sticky top-0 z-40 border-b border-cream/10 bg-basic/95 pt-[env(safe-area-inset-top)] backdrop-blur">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-3 px-4 py-2.5 md:px-8">
+          {/* Brand lockup */}
+          <Link to="/dashboard" className="flex min-w-0 items-center gap-3">
+            <img src="/logo-mark.png" alt="" className="h-8 w-auto shrink-0" />
+            <span className="min-w-0">
+              <span className="block text-base font-extrabold leading-tight tracking-wide text-gold">Amulock</span>
+              <span className="block truncate text-xs font-medium text-cream/60">{t('shell.console')}</span>
+            </span>
+          </Link>
 
-      {/* Main column */}
-      <div className="flex min-h-screen flex-col xl:pl-64">
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-basic/12 bg-cream/95 px-4 py-3 backdrop-blur md:px-8">
-          <div className="flex min-w-0 items-center gap-2.5">
-            {/* Venue identity, leading on every breakpoint — hidden while no venue is
-                linked (the amber banner below the header explains why). */}
-            {(venueName || venue.isLoading) && (
-              <>
-                <span className="truncate text-sm font-bold text-basic" title={venueName ?? undefined}>
-                  {venueName ?? '…'}
-                </span>
-                <span className="h-5 w-px shrink-0 bg-basic/15" />
-              </>
-            )}
-            {current.isLoading ? (
-              <span className="rounded-full bg-basic/10 px-3 py-1.5 text-xs font-bold text-basic/60">
-                {t('shell.statusLoading')}
-              </span>
-            ) : current.data ? (
-              <Link
-                to={`/events/${current.data.id}`}
-                className="flex min-w-0 items-center gap-2 rounded-full bg-gold px-3 py-1.5 text-xs font-bold text-basic transition hover:brightness-[1.04]"
-              >
-                <span className="size-2 shrink-0 animate-pulse rounded-full bg-basic" />
-                <span className="truncate">{t('shell.live', { name: current.data.name })}</span>
-              </Link>
-            ) : (
-              <Link
-                to="/events"
-                className="flex min-w-0 items-center rounded-full bg-basic/10 px-3 py-1.5 text-xs font-bold text-basic/60 transition hover:text-basic"
-              >
-                {t('shell.closed')}
-              </Link>
-            )}
-          </div>
-          <div className="flex items-center gap-3">
-            <LangToggle />
-            {/* Below xl only — the desktop sidebar already shows the account. */}
+          <nav
+            aria-label={t('shell.navMain')}
+            className="hidden xl:flex xl:order-2 items-center gap-x-1"
+          >
+            <ShellNav variant="inline" />
+          </nav>
+
+          {/* Language + account live on the first row at every breakpoint (the
+              account entry replaces Clerk's UserButton; sign-out is on /account). */}
+          <div className="flex shrink-0 items-center gap-3 xl:order-3">
+            <LangToggle onDark />
             <Link
               to="/account"
               aria-label={t('account.title')}
-              className="shrink-0 rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 hover:ring-2 hover:ring-gold/60 xl:hidden"
+              className="rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 hover:ring-2 hover:ring-gold/60"
             >
-              {userLoaded && user ? (
-                <img src={user.imageUrl} alt="" className="block size-9 rounded-full" />
-              ) : (
-                <span className="block size-9 animate-pulse rounded-full bg-basic/10" />
-              )}
+              {/* p-1 pads the 36px avatar to a 44px touch target. */}
+              <span className="block p-1">
+                {userLoaded && user ? (
+                  <img src={user.imageUrl} alt="" className="block size-9 rounded-full" />
+                ) : (
+                  <span className="block size-9 animate-pulse rounded-full bg-cream/15" />
+                )}
+              </span>
             </Link>
           </div>
-        </header>
+        </div>
+      </header>
 
-        {venueMissing && (
-          <div className="border-b border-amber-500/40 bg-amber-400/20 px-4 py-3 text-sm leading-relaxed text-amber-800 md:px-8">
-            <strong className="font-bold text-amber-800">{t('shell.venueMissingTitle')}</strong>{' '}
-            {t('shell.venueMissingBody')}
-          </div>
-        )}
+      {venueMissing && (
+        <div className="border-b border-amber-500/40 bg-amber-400/20 px-4 py-3 text-sm leading-relaxed text-amber-800 md:px-8">
+          <strong className="font-bold text-amber-800">{t('shell.venueMissingTitle')}</strong>{' '}
+          {t('shell.venueMissingBody')}
+        </div>
+      )}
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-6 md:px-8 xl:pb-10">
-          <ErrorBoundary resetKey={location.pathname} fallback={(reset) => <PageErrorFallback onRetry={reset} />}>
-            <Suspense fallback={<LoadingPanel />}>
-              <Outlet />
-            </Suspense>
-          </ErrorBoundary>
-        </main>
-      </div>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-6 md:px-8 xl:pb-10">
+        {/* No venue masthead here — the venue's identity lives in the dashboard
+            greeting ("Hello, {name}") and on the Account page / QR. */}
+        <ErrorBoundary resetKey={location.pathname} fallback={(reset) => <PageErrorFallback onRetry={reset} />}>
+          <Suspense fallback={<LoadingPanel />}>
+            <Outlet />
+          </Suspense>
+        </ErrorBoundary>
+      </main>
 
-      {/* Bottom tab bar (phones and tablets — everything below xl) */}
-      <nav aria-label={t('shell.navMobile')} className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-basic/12 bg-cream/95 pb-[env(safe-area-inset-bottom)] backdrop-blur xl:hidden">
-        {NAV.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.end}
-            className={({ isActive }) =>
-              `flex flex-col items-center gap-1 border-t-2 py-2.5 text-[11px] font-semibold ${
-                isActive ? 'border-gold text-basic' : 'border-transparent text-basic/60'
-              }`
-            }
-          >
-            <item.icon className="size-5" />
-            <span className="max-w-full truncate">{t(item.labelKey)}</span>
-          </NavLink>
-        ))}
+      {/* Below xl the nav is a fixed bottom tab bar — five equal-width tabs,
+          icon over label on a single line (the long Greek labels wrapped in the
+          old in-header row). Sibling of the header on purpose; see the header
+          comment for why it must not be nested. */}
+      <nav
+        aria-label={t('shell.navMain')}
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-cream/10 bg-basic/95 pb-[env(safe-area-inset-bottom)] backdrop-blur xl:hidden"
+      >
+        <div className="mx-auto flex max-w-6xl px-1 py-1.5">
+          <ShellNav variant="tabs" />
+        </div>
       </nav>
     </div>
   )
