@@ -162,7 +162,10 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t('dash.title')} description={t('dash.description')} />
+      <PageHeader
+        title={venue.data?.name ? t('dash.greeting', { name: venue.data.name }) : t('dash.title')}
+        description={t('dash.description')}
+      />
 
       {flash ? <SuccessBanner message={flash} onDismiss={() => setFlash(null)} /> : null}
 

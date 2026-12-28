@@ -38,12 +38,8 @@ const en = {
   'nav.positions': 'Positions',
   'nav.events': 'Events',
   'shell.console': 'Venue console',
-  'shell.live': 'Live · {name}',
-  'shell.closed': 'Cloakroom closed',
-  'shell.statusLoading': 'Checking…',
   'shell.language': 'Language',
   'shell.navMain': 'Main navigation',
-  'shell.navMobile': 'Bottom navigation',
   'shell.venueMissingTitle': 'No venue is linked to this account yet.',
   'shell.venueMissingBody':
     'Create the Clerk user.created webhook pointing at POST http://localhost:5000/api/v1/webhooks/clerk, then sign out and back in. See README.md for details.',
@@ -139,6 +135,7 @@ const en = {
 
   // -- Dashboard
   'dash.title': 'Dashboard',
+  'dash.greeting': 'Hello, {name}',
   'dash.description': 'Live overview of your cloakroom.',
   'dash.loadingVenue': 'Loading your venue…',
   'dash.openSince': 'Open since {when}',
@@ -465,12 +462,8 @@ const el: Record<keyof typeof en, string> = {
   'nav.positions': 'Θέσεις',
   'nav.events': 'Εκδηλώσεις',
   'shell.console': 'Κονσόλα διαχείρισης',
-  'shell.live': 'Σε λειτουργία · {name}',
-  'shell.closed': 'Η γκαρνταρόμπα είναι κλειστή',
-  'shell.statusLoading': 'Έλεγχος…',
   'shell.language': 'Γλώσσα',
   'shell.navMain': 'Κύρια πλοήγηση',
-  'shell.navMobile': 'Κάτω πλοήγηση',
   'shell.venueMissingTitle': 'Δεν έχει συνδεθεί χώρος με αυτόν τον λογαριασμό ακόμα.',
   'shell.venueMissingBody':
     'Δημιούργησε το webhook user.created του Clerk να δείχνει στο POST http://localhost:5000/api/v1/webhooks/clerk και μετά αποσυνδέσου και συνδέσου ξανά. Δες το README.md για λεπτομέρειες.',
@@ -566,6 +559,7 @@ const el: Record<keyof typeof en, string> = {
 
   // -- Dashboard
   'dash.title': 'Επισκόπηση',
+  'dash.greeting': 'Γεια σου, {name}',
   'dash.description': 'Ζωντανή εικόνα της γκαρνταρόμπας σου.',
   'dash.loadingVenue': 'Φόρτωση του χώρου σου…',
   'dash.openSince': 'Ανοιχτή από {when}',
@@ -974,7 +968,7 @@ export function LangToggle({ onDark = false }: { onDark?: boolean }) {
           aria-checked={lang === option}
           tabIndex={lang === option ? 0 : -1}
           onClick={() => setLang(option)}
-          className={`rounded-full px-3 py-1 text-xs font-bold uppercase transition ${
+          className={`rounded-full px-3 py-1.5 text-xs font-bold uppercase transition ${
             lang === option ? activeClasses : inactiveClasses
           }`}
         >
