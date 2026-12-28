@@ -14,8 +14,8 @@ import {
 } from '../api/queries'
 import type { Claim } from '../api/types'
 import { StoreClaimModal, claimActionError } from '../components/ClaimModals'
-import { LeftBehindCard, OccupancyCard, WaitingQueueCard } from '../components/DashboardCards'
-import { Button, Card, ConfirmDialog, ErrorBanner, EventStatusBadge, LoadingPanel, PageHeader, SuccessBanner } from '../components/ui'
+import { LeftBehindCard, OccupancyCard, OccupancyCardSkeleton, WaitingQueueCard, WaitingQueueCardSkeleton } from '../components/DashboardCards'
+import { Button, Card, ConfirmDialog, ErrorBanner, EventStatusBadge, HeaderSkeleton, LoadingPanel, PageHeader, SuccessBanner } from '../components/ui'
 import { useI18n } from '../i18n'
 import { openEventErrorText } from '../messages'
 import { formatDateTime, useFlash } from '../utils'
@@ -37,6 +37,18 @@ function StatTile({ label, value, tone }: { label: string; value: number; tone: 
     >
       <p className="text-2xl font-extrabold tabular-nums text-basic">{value}</p>
       <p className="mt-0.5 text-xs font-bold uppercase tracking-wide text-basic/60">{label}</p>
+    </div>
+  )
+}
+
+/** Layout-matched stand-in for StatTile while the counts are on their way. */
+function StatTileSkeleton() {
+  return (
+    <div className="rounded-2xl border border-basic/12 border-t-[3px] bg-white/60 px-4 py-3.5">
+      <div aria-hidden className="animate-pulse">
+        <div className="h-8 w-12 rounded bg-basic/10" />
+        <div className="mt-0.5 h-4 w-16 rounded bg-basic/10" />
+      </div>
     </div>
   )
 }
@@ -142,10 +154,16 @@ export function DashboardPage() {
   const checklistReady = positions.data !== undefined && events.data !== undefined
   const draftEvents = recentEvents.filter((event) => event.status === 'draft')
 
+  const headerTitle = venue.data?.name ? t('dash.greeting', { name: venue.data.name }) : t('dash.title')
+
   if (venue.isLoading || current.isLoading) {
     return (
       <div>
-        <PageHeader title={t('dash.title')} />
+        {venue.isLoading ? (
+          <HeaderSkeleton />
+        ) : (
+          <PageHeader title={headerTitle} description={t('dash.description')} />
+        )}
         <LoadingPanel label={t('dash.loadingVenue')} />
       </div>
     )
@@ -154,7 +172,7 @@ export function DashboardPage() {
     const error = venue.error ?? current.error
     return (
       <div>
-        <PageHeader title={t('dash.title')} />
+        <PageHeader title={headerTitle} />
         <ErrorBanner message={isApiError(error) ? error.message : t('err.reachApi')} />
       </div>
     )
@@ -162,10 +180,7 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={venue.data?.name ? t('dash.greeting', { name: venue.data.name }) : t('dash.title')}
-        description={t('dash.description')}
-      />
+      <PageHeader title={headerTitle} description={t('dash.description')} />
 
       {flash ? <SuccessBanner message={flash} onDismiss={() => setFlash(null)} /> : null}
 
@@ -205,7 +220,15 @@ export function DashboardPage() {
             <div className="mt-6">
               <ErrorBanner message={statsError} />
             </div>
-          ) : statsLoading ? null : (
+          ) : statsLoading ? (
+            <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              <StatTileSkeleton />
+              <StatTileSkeleton />
+              <StatTileSkeleton />
+              <StatTileSkeleton />
+              <StatTileSkeleton />
+            </div>
+          ) : (
             <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               <StatTile label={t('badge.statusStored')} value={claimCounts.stored} tone="gold" />
               <StatTile label={t('badge.statusPending')} value={claimCounts.pending} tone="amber" />
@@ -290,12 +313,21 @@ export function DashboardPage() {
         <LeftBehindCard claims={leftBehind} eventById={eventById} onCollect={setCollectTarget} />
       ) : null}
 
-      {/* Live-only companions to the stat tiles: same data and same gate, so they
-       * can never disagree with the tiles above. */}
-      {liveEvent && !statsLoading && !statsError ? (
+      {/* Live-only companions to the stat tiles: same data and same gate (skeletons
+       * while loading, hidden on error), so they can never disagree with the tiles above. */}
+      {liveEvent && !statsError ? (
         <div className="grid gap-6 lg:grid-cols-2">
-          <WaitingQueueCard claims={pendingClaims} eventId={liveEvent.id} onStore={setStoreTarget} />
-          <OccupancyCard positions={positions.data ?? []} occupiedBy={occupiedBy} />
+          {statsLoading ? (
+            <>
+              <WaitingQueueCardSkeleton />
+              <OccupancyCardSkeleton />
+            </>
+          ) : (
+            <>
+              <WaitingQueueCard claims={pendingClaims} eventId={liveEvent.id} onStore={setStoreTarget} />
+              <OccupancyCard positions={positions.data ?? []} occupiedBy={occupiedBy} />
+            </>
+          )}
         </div>
       ) : null}
 

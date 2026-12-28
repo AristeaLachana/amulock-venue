@@ -403,6 +403,18 @@ export function PageHeader({ title, description, actions }: PageHeaderProps) {
   )
 }
 
+/** Layout-matched stand-in for PageHeader while the title's data is on its way —
+ *  no readable text, so a literal title never flashes before the real one. */
+export function HeaderSkeleton() {
+  return (
+    <div className="mb-6 animate-pulse" aria-hidden>
+      <div className="h-8 w-64 max-w-full rounded-lg bg-basic/10" />
+      <div className="mt-2 h-0.5 w-12 rounded-full bg-gold/40" />
+      <div className="mt-2 h-5 w-56 max-w-full rounded bg-basic/10" />
+    </div>
+  )
+}
+
 // ---------------------------------------------------------------- Dialogs
 
 interface ConfirmDialogProps {

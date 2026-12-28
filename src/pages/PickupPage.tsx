@@ -16,6 +16,33 @@ import { formatDate, isValidContact, useFlash } from '../utils'
 
 type LookupFailure = 'not-found' | 'other'
 
+/** Layout-matched stand-in for the scan entry card while the current event
+ *  loads — pulsing shapes instead of the scanner, so no card content appears
+ *  only to be re-shaped when the event resolves. */
+function EntryCardSkeleton() {
+  return (
+    <Card className="p-5 sm:p-6">
+      <div aria-hidden className="animate-pulse">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="h-7 w-44 max-w-full rounded bg-basic/10" />
+          <div className="h-9 w-44 rounded-full bg-basic/10" />
+        </div>
+        <div className="mt-5">
+          <div className="aspect-[4/3] rounded-2xl bg-basic/10" />
+          <div className="mt-3 h-3 w-36 max-w-full rounded bg-basic/10" />
+          <div className="mt-4 border-t border-basic/12 pt-4">
+            <div className="mb-1.5 h-4 w-28 max-w-full rounded bg-basic/10" />
+            <div className="flex gap-2">
+              <div className="h-11 flex-1 rounded-control bg-basic/10" />
+              <div className="h-11 w-24 shrink-0 rounded-control bg-basic/10" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </Card>
+  )
+}
+
 export function PickupPage() {
   const current = useCurrentEvent(10000)
   const openEvent = current.data ?? null
@@ -104,6 +131,18 @@ export function PickupPage() {
         if (lastSearch) search.mutate(lastSearch)
       },
     })
+  }
+
+  // The entry card depends on the current event (the search form's scope grows
+  // an event toggle when one is open), so while that query loads a
+  // layout-matched skeleton holds its place.
+  if (current.isLoading) {
+    return (
+      <div className="space-y-6">
+        <PageHeader title={t('pickup.title')} description={t('pickup.description')} />
+        <EntryCardSkeleton />
+      </div>
+    )
   }
 
   const results = search.data ?? []

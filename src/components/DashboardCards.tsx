@@ -121,6 +121,32 @@ export function WaitingQueueCard({ claims, eventId, onStore }: WaitingQueueCardP
   )
 }
 
+/** Layout-matched stand-in for WaitingQueueCard while its claims load — pulsing
+ *  shapes instead of readable text, so rows never pop in unannounced. */
+export function WaitingQueueCardSkeleton() {
+  return (
+    <Card className="p-5 sm:p-6">
+      <div aria-hidden className="animate-pulse">
+        <div className="h-6 w-40 max-w-full rounded bg-basic/10" />
+        <ul className="mt-2 divide-y divide-basic/10">
+          {Array.from({ length: 3 }, (_, index) => (
+            <li key={index} className={rowClass}>
+              <div className="min-w-0 space-y-0.5">
+                <div className="h-4 w-36 max-w-full rounded bg-basic/10" />
+                <div className="h-3 w-24 rounded bg-basic/10" />
+              </div>
+              <div className="h-9 w-24 shrink-0 rounded-control bg-basic/10" />
+            </li>
+          ))}
+        </ul>
+        <div className="mt-3 flex justify-end">
+          <div className="h-4 w-28 rounded bg-basic/10" />
+        </div>
+      </div>
+    </Card>
+  )
+}
+
 interface ZoneTally {
   zone: string
   occupied: number
@@ -201,6 +227,34 @@ export function OccupancyCard({ positions, occupiedBy }: OccupancyCardProps) {
         </>
       )}
       <CardFooterLink to="/positions">{t('dash.openGrid')}</CardFooterLink>
+    </Card>
+  )
+}
+
+/** Layout-matched stand-in for OccupancyCard while its positions load — pulsing
+ *  shapes instead of readable text, so the bars never pop in unannounced. */
+export function OccupancyCardSkeleton() {
+  return (
+    <Card className="p-5 sm:p-6">
+      <div aria-hidden className="animate-pulse">
+        <div className="h-6 w-40 max-w-full rounded bg-basic/10" />
+        <div className="mt-1 h-4 w-36 max-w-full rounded bg-basic/10" />
+        <div className="mt-2 h-1.5 rounded-full bg-basic/10" />
+        <div className="mt-4 space-y-3">
+          {Array.from({ length: 3 }, (_, index) => (
+            <div key={index}>
+              <div className="flex items-baseline justify-between gap-2">
+                <div className="h-3 w-16 rounded bg-basic/10" />
+                <div className="h-3 w-10 rounded bg-basic/10" />
+              </div>
+              <div className="mt-1.5 h-1.5 rounded-full bg-basic/10" />
+            </div>
+          ))}
+        </div>
+        <div className="mt-3 flex justify-end">
+          <div className="h-4 w-28 rounded bg-basic/10" />
+        </div>
+      </div>
     </Card>
   )
 }

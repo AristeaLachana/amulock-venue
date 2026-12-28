@@ -6,7 +6,7 @@ import type { Claim, CreatePositionsInput, Position } from '../api/types'
 import { ClaimCard } from '../components/ClaimCard'
 import { MoveClaimModal, claimActionError, claimActions } from '../components/ClaimModals'
 import { PositionGrid, PositionLegend } from '../components/PositionGrid'
-import { Button, Card, ConfirmDialog, ErrorBanner, Field, Input, LoadingPanel, Modal, PageHeader, SuccessBanner } from '../components/ui'
+import { Button, Card, ConfirmDialog, ErrorBanner, Field, Input, Modal, PageHeader, SuccessBanner } from '../components/ui'
 import { useI18n, type TFunction } from '../i18n'
 import { useFlash } from '../utils'
 
@@ -20,6 +20,51 @@ function positionErrorText(error: unknown, t: TFunction): string {
 
 function updatePositionErrorText(error: unknown, t: TFunction): string {
   return isApiError(error) ? error.message : t('err.updatePosition')
+}
+
+/** Layout-matched stand-in for the positions board while it loads — pulsing
+ *  shapes for the summary, legend, zone grids and footnote, so the board never
+ *  pops in unannounced. */
+function PositionBoardSkeleton() {
+  return (
+    <Card className="p-5 sm:p-6">
+      <div aria-hidden className="animate-pulse">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="h-4 w-64 max-w-full rounded bg-basic/10" />
+          <div className="flex items-center gap-5">
+            <div className="h-3 w-14 rounded bg-basic/10" />
+            <div className="h-3 w-14 rounded bg-basic/10" />
+            <div className="h-3 w-14 rounded bg-basic/10" />
+          </div>
+        </div>
+        <div className="space-y-5">
+          <div>
+            <div className="mb-2 flex items-baseline justify-between gap-2">
+              <div className="h-3 w-24 rounded bg-basic/10" />
+              <div className="h-3 w-10 rounded bg-basic/10" />
+            </div>
+            <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12">
+              {Array.from({ length: 12 }, (_, index) => (
+                <div key={index} className="aspect-square rounded-lg bg-basic/10" />
+              ))}
+            </div>
+          </div>
+          <div>
+            <div className="mb-2 flex items-baseline justify-between gap-2">
+              <div className="h-3 w-20 rounded bg-basic/10" />
+              <div className="h-3 w-10 rounded bg-basic/10" />
+            </div>
+            <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12">
+              {Array.from({ length: 6 }, (_, index) => (
+                <div key={index} className="aspect-square rounded-lg bg-basic/10" />
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="mt-4 h-3 w-48 max-w-full rounded bg-basic/10" />
+      </div>
+    </Card>
+  )
 }
 
 export function PositionsPage() {
@@ -79,7 +124,7 @@ export function PositionsPage() {
       ) : null}
 
       {positions.isLoading ? (
-        <LoadingPanel label={t('positions.loadingPositions')} />
+        <PositionBoardSkeleton />
       ) : (
         <Card className="p-5 sm:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

@@ -80,15 +80,30 @@ function TokenBridge() {
   return null
 }
 
-/** Branded loading card shown while Clerk settles the session. */
+// The gates below render SessionLoading while Clerk re-validates the session on a hard
+// refresh. A fast handshake finishes before this threshold, so the user never sees a
+// loading state at all; a slow one degrades to today's card, but by then the branded
+// splash (which paints immediately) has been on screen the whole time — never blank,
+// never frozen. The timer is per-mount: the component unmounts when isLoaded flips,
+// and StrictMode's double-mount is handled by the effect cleanup.
+const SESSION_CARD_DELAY_MS = 300
+
+/** Branded splash shown while Clerk settles the session. */
 function SessionLoading() {
   const { t } = useI18n()
+  const [showCard, setShowCard] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setShowCard(true), SESSION_CARD_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [])
   return (
     <AuthScreen>
-      <div className="flex items-center gap-3 rounded-card border border-gold/18 bg-surface px-8 py-6 text-sm font-medium text-cream/70 shadow-card">
-        <img src="/logo-mark.png" alt="" className="h-5 w-auto animate-pulse" />
-        {t('auth.loadingSession')}
-      </div>
+      {showCard && (
+        <div className="flex items-center gap-3 rounded-card border border-gold/18 bg-surface px-8 py-6 text-sm font-medium text-cream/70 shadow-card">
+          <img src="/logo-mark.png" alt="" className="h-5 w-auto animate-pulse" />
+          {t('auth.loadingSession')}
+        </div>
+      )}
     </AuthScreen>
   )
 }

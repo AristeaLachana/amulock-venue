@@ -7,7 +7,7 @@ import type { Claim, ClaimStatus } from '../api/types'
 import { ClaimCard } from '../components/ClaimCard'
 import { MoveClaimModal, StoreClaimModal, claimActionError, claimActions } from '../components/ClaimModals'
 import { EventFormModal } from '../components/EventFormModal'
-import { Button, Card, ConfirmDialog, EmptyState, ErrorBanner, EventStatusBadge, LoadingPanel, PageHeader, Segmented, SuccessBanner } from '../components/ui'
+import { Button, Card, ConfirmDialog, EmptyState, ErrorBanner, EventStatusBadge, HeaderSkeleton, LoadingPanel, PageHeader, Segmented, SuccessBanner } from '../components/ui'
 import { useI18n, type TextKey } from '../i18n'
 import { deleteEventErrorText, openEventErrorText } from '../messages'
 import { formatDateTime, useFlash } from '../utils'
@@ -103,7 +103,7 @@ export function EventDetailPage() {
   if (eventQuery.isLoading) {
     return (
       <div>
-        <PageHeader title={t('eventDetail.title')} />
+        <HeaderSkeleton />
         <LoadingPanel label={t('eventDetail.loadingEvent')} />
       </div>
     )
