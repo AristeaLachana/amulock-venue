@@ -5,7 +5,7 @@ import { isApiError } from '../api/client'
 import { useCloseEvent, useDeleteEvent, useEvents, useOpenEvent } from '../api/queries'
 import type { Event } from '../api/types'
 import { EventFormModal } from '../components/EventFormModal'
-import { Button, Card, ConfirmDialog, EmptyState, ErrorBanner, EventStatusBadge, LoadingPanel, PageHeader, SuccessBanner } from '../components/ui'
+import { Button, Card, ConfirmDialog, EmptyState, ErrorBanner, EventStatusBadge, PageHeader, SuccessBanner } from '../components/ui'
 import { useI18n } from '../i18n'
 import { deleteEventErrorText, openEventErrorText } from '../messages'
 import { formatDateTime, useFlash } from '../utils'
@@ -13,6 +13,34 @@ import { formatDateTime, useFlash } from '../utils'
 // Interim scale guard: the query still fetches every event; only the rendered list is
 // capped — a "Show all" button reveals the rest.
 const RENDER_CAP = 50
+
+/** Layout-matched stand-in for the events list while it loads — pulsing rows
+ *  instead of a spinner, so the list never pops in unannounced. */
+function EventListSkeleton() {
+  return (
+    <Card className="divide-y divide-basic/10">
+      {Array.from({ length: 4 }, (_, index) => (
+        <div
+          key={index}
+          aria-hidden
+          className="flex animate-pulse flex-wrap items-center justify-between gap-3 p-4 sm:p-5"
+        >
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <div className="h-6 w-20 shrink-0 rounded-full bg-basic/10" />
+            <div className="min-w-0">
+              <div className="h-4 w-40 max-w-full rounded bg-basic/10" />
+              <div className="mt-1 h-3 w-28 rounded bg-basic/10" />
+            </div>
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <div className="h-9 w-20 rounded-control bg-basic/10" />
+            <div className="h-9 w-16 rounded-control bg-basic/10" />
+          </div>
+        </div>
+      ))}
+    </Card>
+  )
+}
 
 export function EventsPage() {
   const events = useEvents()
@@ -60,7 +88,7 @@ export function EventsPage() {
       {openEvent.isError ? <ErrorBanner message={openEventErrorText(openEvent.error, t)} /> : null}
 
       {events.isLoading ? (
-        <LoadingPanel label={t('events.loadingEvents')} />
+        <EventListSkeleton />
       ) : events.isError ? (
         <ErrorBanner message={isApiError(events.error) ? events.error.message : t('err.loadEvents')} />
       ) : allEvents.length === 0 ? (

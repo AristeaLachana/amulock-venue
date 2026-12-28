@@ -17,6 +17,33 @@ import { formatDateTime, isValidContact, useFlash } from '../utils'
 
 type LookupFailure = 'not-found' | 'other'
 
+/** Layout-matched stand-in for the scan entry card while the current event
+ *  loads — pulsing shapes instead of the scanner, so the camera (and its
+ *  permission prompt) never appears just to be swapped away. */
+function EntryCardSkeleton() {
+  return (
+    <Card className="p-5 sm:p-6">
+      <div aria-hidden className="animate-pulse">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="h-7 w-44 max-w-full rounded bg-basic/10" />
+          <div className="h-9 w-44 rounded-full bg-basic/10" />
+        </div>
+        <div className="mt-5">
+          <div className="aspect-[4/3] rounded-2xl bg-basic/10" />
+          <div className="mt-3 h-3 w-36 max-w-full rounded bg-basic/10" />
+          <div className="mt-4 border-t border-basic/12 pt-4">
+            <div className="mb-1.5 h-4 w-28 max-w-full rounded bg-basic/10" />
+            <div className="flex gap-2">
+              <div className="h-11 flex-1 rounded-control bg-basic/10" />
+              <div className="h-11 w-24 shrink-0 rounded-control bg-basic/10" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </Card>
+  )
+}
+
 export function DropoffPage() {
   const current = useCurrentEvent(10000)
   const openEvent = current.data ?? null
@@ -101,6 +128,17 @@ export function DropoffPage() {
     })
   }
 
+  // While the current event is still loading, the entry card would either stay
+  // (event open) or be swapped for the "open an event first" card — skeleton it
+  // so neither the scanner nor its camera prompt can flash first.
+  if (current.isLoading) {
+    return (
+      <div className="space-y-6">
+        <PageHeader title={t('dropoff.title')} description={t('dropoff.description')} />
+        <EntryCardSkeleton />
+      </div>
+    )
+  }
   if (current.isSuccess && !openEvent) {
     return (
       <div className="space-y-6">

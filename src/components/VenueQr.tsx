@@ -352,3 +352,28 @@ export function VenueQr({ venue }: VenueQrProps) {
     </div>
   )
 }
+
+/** Layout-matched stand-in for VenueQr while the venue loads — pulsing shapes
+ *  for the poster, URL bar and controls, no readable text. */
+export function VenueQrSkeleton() {
+  return (
+    <div className="flex flex-col items-center gap-5">
+      {/* Static white plate (like the real poster); only its contents pulse. */}
+      <div className="w-full max-w-sm rounded-[20px] border border-basic/10 bg-white p-6 shadow-card">
+        <div aria-hidden className="animate-pulse">
+          <div className="mx-auto h-7 w-48 max-w-full rounded bg-basic/10" />
+          <div className="mx-auto mt-2.5 h-0.5 w-10 rounded-full bg-gold/40" />
+          <div className="mx-auto mt-3 h-4 w-36 rounded bg-basic/10" />
+          <div className="mx-auto mt-6 size-56 max-w-full rounded-lg bg-basic/10" />
+          <div className="mx-auto mt-6 h-3 w-64 max-w-full rounded bg-basic/10" />
+          <div className="mx-auto mt-6 h-3 w-20 rounded bg-basic/10" />
+        </div>
+      </div>
+      <div aria-hidden className="flex w-full animate-pulse flex-col items-center gap-5">
+        <div className="h-3 w-64 max-w-full rounded bg-basic/10" />
+        <div className="h-8 w-full max-w-md rounded-control bg-basic/10" />
+        <div className="h-11 w-full max-w-sm rounded-control bg-basic/10" />
+      </div>
+    </div>
+  )
+}

@@ -19,6 +19,32 @@ window.addEventListener('vite:preloadError', () => {
   }
 })
 
+// Preconnect to Clerk's Frontend API domain. This must run at module level, before React
+// mounts and before ClerkProvider injects Clerk JS: the handshake's DNS+TCP+TLS then
+// overlaps the bundle download instead of serially following it, typically taking
+// 100–300ms off the path to a settled session. The domain is derived from the publishable
+// key — its third underscore-separated segment is base64 of the FAPI hostname — so the
+// hint follows test/live keys and domain changes automatically, with nothing to configure.
+const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY
+if (publishableKey) {
+  try {
+    // pk_test_… decodes to e.g. "foo.clerk.accounts.dev", pk_live_… to "clerk.yourdomain.com".
+    const segment = publishableKey.split('_')[2]
+    const domain = segment ? atob(segment) : ''
+    if (/^[a-z0-9.-]+$/i.test(domain)) {
+      const link = document.createElement('link')
+      link.rel = 'preconnect'
+      link.href = `https://${domain}`
+      // Clerk's FAPI requests are CORS fetches; a preconnect without crossorigin warms
+      // the wrong connection pool. '' selects anonymous mode.
+      link.crossOrigin = ''
+      document.head.appendChild(link)
+    }
+  } catch {
+    // Malformed key — skip the hint; Clerk itself would fail loudly then anyway.
+  }
+}
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <App />

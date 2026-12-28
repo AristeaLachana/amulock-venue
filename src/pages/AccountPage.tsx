@@ -3,7 +3,7 @@ import { Pencil } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { isApiError } from '../api/client'
 import { useUpdateVenueName, useVenue } from '../api/queries'
-import { VenueQr } from '../components/VenueQr'
+import { VenueQr, VenueQrSkeleton } from '../components/VenueQr'
 import { Button, Card, ErrorBanner, Input, PageHeader, SuccessBanner } from '../components/ui'
 import { useI18n } from '../i18n'
 import { useFlash } from '../utils'
@@ -42,8 +42,9 @@ export function AccountPage() {
     })
   }
 
-  /** Fallback for the details card: … while loading, "Venue" when no venue is linked. */
-  const venueName = venue.data?.name ?? (venue.isLoading ? '…' : t('account.venueFallback'))
+  /** Steady-state fallback for the details card when no venue is linked; while the
+   *  venue is loading the row renders a skeleton instead of transient text. */
+  const venueName = venue.data?.name ?? t('account.venueFallback')
 
   return (
     <div className="space-y-6">
@@ -78,6 +79,8 @@ export function AccountPage() {
                       {t('common.cancel')}
                     </Button>
                   </form>
+                ) : venue.isLoading ? (
+                  <div className="h-7 w-40 max-w-full animate-pulse rounded bg-basic/10" aria-hidden />
                 ) : (
                   <>
                     <p className="truncate text-xl font-bold text-basic">{venueName}</p>
@@ -108,7 +111,7 @@ export function AccountPage() {
         ) : (
           <div className="mt-4 flex items-center gap-4">
             <span className="size-12 shrink-0 animate-pulse rounded-full bg-basic/10" />
-            <p className="text-sm text-basic/60">…</p>
+            <div className="h-4 w-48 max-w-full animate-pulse rounded bg-basic/10" aria-hidden />
           </div>
         )}
         {venue.isError ? (
@@ -139,6 +142,13 @@ export function AccountPage() {
           <h3 className="text-base font-bold text-basic">{t('venueQr.title')}</h3>
           <div className="mt-4">
             <VenueQr venue={venue.data} />
+          </div>
+        </Card>
+      ) : venue.isLoading ? (
+        <Card className="p-5 sm:p-6">
+          <div aria-hidden className="h-6 w-32 animate-pulse rounded bg-basic/10" />
+          <div className="mt-4">
+            <VenueQrSkeleton />
           </div>
         </Card>
       ) : null}
