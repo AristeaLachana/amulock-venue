@@ -3,13 +3,11 @@ import { Pencil } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { isApiError } from '../api/client'
 import { useUpdateVenueName, useVenue } from '../api/queries'
+import { DEFAULT_VENUE_NAME, VENUE_NAME_MAX_LENGTH } from '../api/types'
 import { VenueQr, VenueQrSkeleton } from '../components/VenueQr'
 import { Button, Card, ErrorBanner, Input, PageHeader, SuccessBanner } from '../components/ui'
 import { useI18n } from '../i18n'
 import { useFlash } from '../utils'
-
-/** The backend's placeholder name until the venue is first renamed. */
-const DEFAULT_VENUE_NAME = 'New venue'
 
 /**
  * Custom "Manage account" page. Clerk users carry no name — the venue name
@@ -29,6 +27,8 @@ export function AccountPage() {
 
   function handleNameSave(event: FormEvent) {
     event.preventDefault()
+    // Enter re-fires submit while the first PATCH is in flight — don't send it twice.
+    if (updateVenueName.isPending) return
     const name = nameDraft.trim()
     if (!name || name === venue.data?.name) {
       setEditingName(false)
@@ -68,7 +68,8 @@ export function AccountPage() {
                     <Input
                       value={nameDraft}
                       onChange={(e) => setNameDraft(e.target.value)}
-                      maxLength={120}
+                      maxLength={VENUE_NAME_MAX_LENGTH}
+                      aria-label={t('common.venueName')}
                       autoFocus
                       className="max-w-xs"
                     />

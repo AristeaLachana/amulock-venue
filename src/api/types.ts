@@ -23,6 +23,11 @@ export interface Venue {
   venueToken: string
 }
 
+/** The API's placeholder name until the venue is first renamed. */
+export const DEFAULT_VENUE_NAME = 'New venue'
+/** Max length of Venue.name accepted by the API. */
+export const VENUE_NAME_MAX_LENGTH = 120
+
 export interface Event {
   id: string
   name: string
