@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { QRCodeCanvas } from 'qrcode.react'
 import { isApiError } from '../api/client'
 import { useUpdateVenueName } from '../api/queries'
-import type { Venue } from '../api/types'
+import { VENUE_NAME_MAX_LENGTH, type Venue } from '../api/types'
 import { guestVenueUrl } from '../guest-app'
 import { useI18n } from '../i18n'
 import { Button, ErrorBanner, Input } from './ui'
@@ -235,6 +235,8 @@ export function VenueQr({ venue }: VenueQrProps) {
   /** Mirrors the account-details rename: empty or unchanged just closes the form. */
   function handleNameSave(event: FormEvent) {
     event.preventDefault()
+    // Enter re-fires submit while the first PATCH is in flight — don't send it twice.
+    if (updateVenueName.isPending) return
     const name = nameDraft.trim()
     if (!name || name === venue.name) {
       setEditing(false)
@@ -284,7 +286,8 @@ export function VenueQr({ venue }: VenueQrProps) {
               <Input
                 value={nameDraft}
                 onChange={(event) => setNameDraft(event.target.value)}
-                maxLength={120}
+                maxLength={VENUE_NAME_MAX_LENGTH}
+                aria-label={t('common.venueName')}
                 autoFocus
                 className="text-center"
               />

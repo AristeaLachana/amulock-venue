@@ -81,7 +81,6 @@ export function LeftBehindCard({ claims, eventById, onCollect }: LeftBehindCardP
         ))}
       </ul>
       {hidden > 0 ? <p className="text-sm text-basic/60">{t('dash.plusMore', { n: hidden })}</p> : null}
-      <CardFooterLink to="/pickup">{t('dash.leftBehindLink')}</CardFooterLink>
     </Card>
   )
 }

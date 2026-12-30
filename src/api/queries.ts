@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { api, fetchAllPages, FETCH_ALL_PAGE_SIZE } from './amulock'
 import { isApiError } from './client'
-import type { Claim, ClaimListParams, CreateEventInput, CreatePositionsInput, CreateStaffClaimInput, UpdateEventInput } from './types'
+import type { Claim, ClaimListParams, CreateEventInput, CreatePositionsInput, CreateStaffClaimInput, UpdateEventInput, Venue } from './types'
 
 export function useVenue() {
   return useQuery({
@@ -126,8 +126,24 @@ function useInvalidations() {
 }
 
 export function useUpdateVenueName() {
+  const queryClient = useQueryClient()
   const { invalidateVenue } = useInvalidations()
-  return useMutation({ mutationFn: (name: string) => api.updateVenueName(name), onSuccess: invalidateVenue })
+  return useMutation({
+    mutationFn: (name: string) => api.updateVenueName(name),
+    // Optimistic: every rename surface (account details row, QR poster,
+    // dashboard greeting) shows the new name immediately; rolled back on error.
+    onMutate: async (name) => {
+      await queryClient.cancelQueries({ queryKey: ['venue'] })
+      const previous = queryClient.getQueryData<Venue | null>(['venue'])
+      if (previous) queryClient.setQueryData<Venue | null>(['venue'], { ...previous, name })
+      return { previous }
+    },
+    onError: (_error, _name, context) => {
+      if (context?.previous) queryClient.setQueryData<Venue | null>(['venue'], context.previous)
+    },
+    // Server value wins once the round-trip settles (and re-fetches after an error).
+    onSettled: invalidateVenue,
+  })
 }
 
 export function useCreateEvent() {

@@ -1,10 +1,9 @@
-import { CalendarDays, Check, PackageCheck, PackagePlus } from 'lucide-react'
+import { CalendarDays, Check } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { isApiError } from '../api/client'
 import {
   useAllClaims,
-  useCloseEvent,
   useCollectClaim,
   useCurrentEvent,
   useEvents,
@@ -77,12 +76,10 @@ export function DashboardPage() {
   // only become unclaimed when an event closes, exactly when the live event's
   // Unclaimed tile stops seeing them.
   const unclaimed = useAllClaims({ status: 'unclaimed', sortBy: 'createdAt', sortOrder: 'asc' }, { pollMs: 15000 })
-  const closeEvent = useCloseEvent()
   const openEvent = useOpenEvent()
   const collect = useCollectClaim()
   const { t } = useI18n()
 
-  const [confirmClose, setConfirmClose] = useState(false)
   const [storeTarget, setStoreTarget] = useState<Claim | null>(null)
   const [collectTarget, setCollectTarget] = useState<Claim | null>(null)
   const [flash, setFlash] = useFlash()
@@ -184,60 +181,48 @@ export function DashboardPage() {
 
       {flash ? <SuccessBanner message={flash} onDismiss={() => setFlash(null)} /> : null}
 
-      {/* Live event */}
+      {/* Live event — the whole card is the link to the event's detail page. */}
       {liveEvent ? (
-        <Card className="p-5 sm:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-4">
+        <Link
+          to={`/events/${liveEvent.id}`}
+          className="group block rounded-card focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
+        >
+          <Card className="p-5 sm:p-6 transition-colors group-hover:border-gold/50">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <EventStatusBadge status="open" />
-                <h2 className="truncate text-xl font-bold text-basic">{liveEvent.name}</h2>
+                <h2 className="truncate text-xl font-bold text-basic group-hover:underline group-hover:decoration-gold">
+                  {liveEvent.name}
+                </h2>
               </div>
               <p className="mt-1 text-sm text-basic/60">
                 {t('dash.openSince', { when: formatDateTime(liveEvent.openedAt) })}
                 {liveEvent.offerText ? <> · <span className="italic">{liveEvent.offerText}</span></> : null}
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <Link to="/drop-off">
-                <Button size="lg">
-                  <PackagePlus className="size-5" />
-                  {t('nav.dropoff')}
-                </Button>
-              </Link>
-              <Link to="/pickup">
-                <Button size="lg" variant="outline">
-                  <PackageCheck className="size-5" />
-                  {t('nav.pickup')}
-                </Button>
-              </Link>
-              <Button size="lg" variant="danger" onClick={() => setConfirmClose(true)}>
-                {t('eventDetail.closeEvent')}
-              </Button>
-            </div>
-          </div>
-          {statsError ? (
-            <div className="mt-6">
-              <ErrorBanner message={statsError} />
-            </div>
-          ) : statsLoading ? (
-            <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-              <StatTileSkeleton />
-              <StatTileSkeleton />
-              <StatTileSkeleton />
-              <StatTileSkeleton />
-              <StatTileSkeleton />
-            </div>
-          ) : (
-            <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-              <StatTile label={t('badge.statusStored')} value={claimCounts.stored} tone="gold" />
-              <StatTile label={t('badge.statusPending')} value={claimCounts.pending} tone="amber" />
-              <StatTile label={t('badge.statusCollected')} value={claimCounts.collected} tone="sky" />
-              <StatTile label={t('badge.statusUnclaimed')} value={claimCounts.unclaimed} tone="error" />
-              <StatTile label={t('dash.freePositions')} value={freePositions.length} tone="emerald" />
-            </div>
-          )}
-        </Card>
+            {statsError ? (
+              <div className="mt-6">
+                <ErrorBanner message={statsError} />
+              </div>
+            ) : statsLoading ? (
+              <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                <StatTileSkeleton />
+                <StatTileSkeleton />
+                <StatTileSkeleton />
+                <StatTileSkeleton />
+                <StatTileSkeleton />
+              </div>
+            ) : (
+              <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                <StatTile label={t('badge.statusStored')} value={claimCounts.stored} tone="gold" />
+                <StatTile label={t('badge.statusPending')} value={claimCounts.pending} tone="amber" />
+                <StatTile label={t('badge.statusCollected')} value={claimCounts.collected} tone="sky" />
+                <StatTile label={t('badge.statusUnclaimed')} value={claimCounts.unclaimed} tone="error" />
+                <StatTile label={t('dash.freePositions')} value={freePositions.length} tone="emerald" />
+              </div>
+            )}
+          </Card>
+        </Link>
       ) : (
         <Card className="p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -332,26 +317,6 @@ export function DashboardPage() {
       ) : null}
 
       <StoreClaimModal claim={storeTarget} open={Boolean(storeTarget)} onClose={() => setStoreTarget(null)} />
-
-      <ConfirmDialog
-        open={confirmClose}
-        onClose={() => setConfirmClose(false)}
-        onConfirm={() => {
-          if (!liveEvent) return
-          closeEvent.mutate(liveEvent.id, {
-            onSuccess: () => {
-              setConfirmClose(false)
-              setFlash(t('flash.eventClosed'))
-            },
-          })
-        }}
-        busy={closeEvent.isPending}
-        danger
-        title={t('confirm.closeTitle')}
-        message={t('confirm.closeMessage')}
-        confirmLabel={t('confirm.closeButton')}
-        error={closeEvent.isError ? (isApiError(closeEvent.error) ? closeEvent.error.message : t('err.closeEvent')) : null}
-      />
 
       <ConfirmDialog
         open={Boolean(collectTarget)}
